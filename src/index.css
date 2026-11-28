@@ -639,3 +639,48 @@ body { position: relative; }
 .sg-dugme-tehlike:hover { filter: brightness(1.1); }
 .sg-dugme-ikincil { background: rgba(241,228,207,.05); color: var(--cream, #f4ead9); border-color: var(--bord, rgba(241,228,207,.15)); }
 .sg-dugme-ikincil:hover { border-color: var(--cerceve, #f1e4cf); }
+
+/* ══════════════════════════════════════════════════════════
+   v5.7 — PENCERE ÇERÇEVELERİ (Base UI Drawer / Dialog) — App.jsx → AltPanel, OrtaPencere
+   Müşteri ekranında da kullanılır (ödeme yöntemi), bu yüzden panel değişkenlerine yedek değer verildi.
+══════════════════════════════════════════════════════════ */
+/* Alttan açılan panel */
+.sg-panel-arka {
+  position: absolute; inset: 0; min-height: 100dvh; z-index: 900;
+  background: rgba(5,3,2,.72); backdrop-filter: blur(3px);
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity .25s ease;
+}
+.sg-panel-arka[data-starting-style], .sg-panel-arka[data-ending-style] { opacity: 0; }
+.sg-panel-ortam {
+  position: fixed; inset: 0; z-index: 901; pointer-events: none;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.sg-panel {
+  pointer-events: auto; position: relative; width: 100%; max-height: 92dvh; overflow-y: auto;
+  border-radius: 22px 22px 0 0; background: var(--surf, #160e08);
+  border: 1.5px solid var(--cerceve, rgba(241,228,207,.35)); border-bottom: none;
+  box-shadow: 0 -20px 60px rgba(0,0,0,.55); outline: none;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform .32s cubic-bezier(.32,.72,0,1);
+}
+.sg-panel[data-starting-style] { transform: translateY(100%); }
+.sg-panel[data-ending-style] { transform: translateY(100%); transition-duration: calc(var(--drawer-swipe-strength, 1) * 320ms); }
+.sg-panel[data-swiping] { transition-duration: 0ms; }
+.sg-panel-tutamak {
+  position: absolute; top: 8px; left: 50%; width: 46px; height: 5px; margin-left: -23px;
+  border-radius: 3px; background: rgba(241,228,207,.30); z-index: 2;
+}
+.sg-panel-icerik { outline: none; }
+/* İçerideki eski kartın köşeleri çerçeveyle aynı olsun */
+.sg-panel-icerik > div:first-child { border-radius: 22px 22px 0 0 !important; max-width: none !important; }
+
+/* Ortada açılan pencere (arka perde ve ortalama .sg-kutu-arka / .sg-kutu-ortam ile ortak) */
+.sg-pencere {
+  width: 100%; max-height: calc(100dvh - 32px); overflow-y: auto; outline: none;
+  border: 1.5px solid var(--cerceve, rgba(241,228,207,.35)); border-radius: 21px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.6);
+  transition: opacity .18s ease, transform .18s ease;
+}
+.sg-pencere[data-starting-style], .sg-pencere[data-ending-style] { opacity: 0; transform: scale(.96) translateY(6px); }
+.sg-pencere > div:first-child { max-width: none !important; border-radius: 20px !important; }

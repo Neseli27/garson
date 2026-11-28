@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react
 import { Toaster, toast } from "sonner";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Dialog } from "@base-ui/react/dialog";
+import { Drawer } from "@base-ui/react/drawer";
 import {
   IconReceipt, IconArmchair, IconBell, IconSettings, IconBuildingStore, IconDeviceMobile, IconDeviceDesktop,
   IconLogout, IconUser, IconUsers, IconUserPlus, IconShieldCheck, IconBriefcase, IconChefHat, IconCashRegister,
@@ -106,6 +107,35 @@ const KutuKatmani = () => {
     </K.Root>
   );
 };
+
+/* ── v5.7 — Pencere çerçeveleri (Base UI) ─────────────────────────────
+   Elle yazılmış <div> pencerelerin yerine. İçerik aynı, yalnızca çerçeve:
+   - AltPanel: alttan açılan panel (Drawer). Aşağı kaydırma, dışına dokunma ve Esc kapatır.
+   - OrtaPencere: ortada pencere (Dialog). Dışına dokunma ve Esc kapatır.
+   İkisinde de odak pencerede kalır. Pencereler koşullu çizildiği için kapanınca hemen kalkar. */
+const AltPanel = ({ kapat, baslik, genislik = 525, children }) => (
+  <Drawer.Root open onOpenChange={o => { if (!o) kapat(); }}>
+    <Drawer.Portal>
+      <Drawer.Backdrop className="sg-panel-arka" />
+      <Drawer.Viewport className="sg-panel-ortam">
+        <Drawer.Popup className="sg-panel" style={{ maxWidth: genislik }} aria-label={baslik}>
+          <div className="sg-panel-tutamak" aria-hidden="true" />
+          <Drawer.Content className="sg-panel-icerik">{children}</Drawer.Content>
+        </Drawer.Popup>
+      </Drawer.Viewport>
+    </Drawer.Portal>
+  </Drawer.Root>
+);
+const OrtaPencere = ({ kapat, baslik, genislik = 420, children }) => (
+  <Dialog.Root open onOpenChange={o => { if (!o) kapat(); }}>
+    <Dialog.Portal>
+      <Dialog.Backdrop className="sg-kutu-arka" />
+      <Dialog.Viewport className="sg-kutu-ortam">
+        <Dialog.Popup className="sg-pencere" style={{ maxWidth: genislik }} aria-label={baslik}>{children}</Dialog.Popup>
+      </Dialog.Viewport>
+    </Dialog.Portal>
+  </Dialog.Root>
+);
 
 /* ── API ─────────────────────────────────────────────────── */
 // 401 logout flag — paralel request'lerde tek sefer tetiklensin
@@ -647,8 +677,8 @@ const HesapView = ({ session, tableOrders, venueId, onCallWaiter }) => {
       )}
 
       {payModal && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 200, backdropFilter: "blur(4px)" }}>
-          <div style={{ width: "100%", maxWidth: 525, background: "var(--surf)", borderRadius: "22px 22px 0 0", padding: "22px 18px 38px", animation: "fadeUp .3s ease-out" }}>
+        <AltPanel kapat={() => setPayModal(false)} baslik="Ödeme yöntemi">
+          <div style={{ width: "100%", maxWidth: 525, background: "var(--surf)", borderRadius: "22px 22px 0 0", padding: "22px 18px 38px" }}>
             <div style={{ fontFamily: "var(--fh)", fontSize: 19, color: "var(--cream)", marginBottom: 16 }}>Ödeme Yöntemi</div>
             {[{ id: "nakit", icon: "💵", label: "Nakit" }, { id: "kart", icon: "💳", label: "Kredi / Banka Kartı (POS)" }].map(p => (
               <button key={p.id} onClick={() => setPay(p.id)} style={{ width: "100%", padding: "12px 17px", marginBottom: 9, background: pay === p.id ? "var(--gdim)" : "var(--surf2)", border: `1px solid ${pay === p.id ? "var(--gold)" : "var(--bord)"}`, borderRadius: 13, color: "var(--cream)", cursor: "pointer", display: "flex", alignItems: "center", gap: 13, fontSize: 15, transition: "all .2s" }}>
@@ -661,7 +691,7 @@ const HesapView = ({ session, tableOrders, venueId, onCallWaiter }) => {
               <button disabled={!pay} onClick={requestBill} style={{ flex: 2, padding: "11px", background: pay ? "linear-gradient(135deg,var(--gold) 0%,#8b5e2a 100%)" : "var(--surf2)", border: "none", borderRadius: 12, color: pay ? "#0b0704" : "var(--muted)", cursor: pay ? "pointer" : "not-allowed", fontFamily: "var(--fh)", fontSize: 15, fontWeight: 600 }}>Hesabı İste ✓</button>
             </div>
           </div>
-        </div>
+        </AltPanel>
       )}
     </div>
   );
@@ -1399,8 +1429,8 @@ const MenuManager = ({ venueId, parentMenu, parentFetch }) => {
 
       {/* ── DÜZENLE MODAL ── */}
       {editItem && (
-        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.9)",display:"flex",alignItems:"flex-end",justifyContent:"center",zIndex:400,backdropFilter:"blur(4px)"}}>
-          <div style={{width:"100%",maxWidth:525,background:"var(--surf)",borderRadius:"22px 22px 0 0",padding:"20px 18px 36px",animation:"fadeUp .3s ease-out"}}>
+        <AltPanel kapat={() => setEditItem(null)} baslik="Ürünü düzenle">
+          <div style={{width:"100%",maxWidth:525,background:"var(--surf)",borderRadius:"22px 22px 0 0",padding:"20px 18px 36px"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
               <div style={{fontFamily:"var(--fh)",fontSize:19,color:"var(--cream)",display:"flex",alignItems:"center",gap:8}}><Ik i={IconPencil} s={21} style={{ color:"var(--gsoft)" }} />Ürünü Düzenle</div>
               <button onClick={()=>setEditItem(null)} style={{background:"none",border:"none",color:"var(--muted)",cursor:"pointer",fontSize:22}}>✕</button>
@@ -1427,7 +1457,7 @@ const MenuManager = ({ venueId, parentMenu, parentFetch }) => {
               <button onClick={updateItem} style={{flex:2,padding:"12px",background:"linear-gradient(135deg,var(--gold) 0%,#8b5e2a 100%)",border:"none",borderRadius:10,color:"#0b0704",cursor:"pointer",fontFamily:"var(--fh)",fontSize:16,fontWeight:600}}>Kaydet ✓</button>
             </div>
           </div>
-        </div>
+        </AltPanel>
       )}
     </div>
   );
@@ -2540,8 +2570,8 @@ const CashierPanel = ({ staff, onLogout }) => {
 
       {/* Ödeme onayı */}
       {onay && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 300, padding: 20, backdropFilter: "blur(4px)" }}>
-          <div style={{ width: "100%", maxWidth: 360, background: "var(--surf)", borderRadius: 20, padding: "24px 20px", textAlign: "center", animation: "bounce .35s ease-out" }}>
+        <OrtaPencere kapat={() => { if (!busy) setOnay(null); }} baslik={`Masa ${onay.ses.masa_no} ödeme onayı`} genislik={360}>
+          <div style={{ width: "100%", maxWidth: 360, background: "var(--surf)", borderRadius: 20, padding: "24px 20px", textAlign: "center" }}>
             <div style={{ fontFamily: "var(--fh)", fontSize: 19, color: "var(--cream)" }}>Masa {onay.ses.masa_no}</div>
             <div style={{ fontFamily: "var(--fh)", fontSize: 38, color: "var(--gsoft)", margin: "8px 0 2px" }}>{onay.ses.toplam}₺</div>
             <div style={{ fontSize: 16, color: "var(--cream)", marginBottom: 6 }}>{ODEME_AD[onay.tip]} olarak tahsil edildi mi?</div>
@@ -2551,7 +2581,7 @@ const CashierPanel = ({ staff, onLogout }) => {
               <button onClick={pay} disabled={busy} style={{ flex: 2, padding: "12px", background: "linear-gradient(135deg,var(--gold) 0%,#8b5e2a 100%)", border: "none", borderRadius: 12, color: "#0b0704", cursor: "pointer", fontFamily: "var(--fh)", fontSize: 16, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center" }}>{busy ? <Spin /> : "✓ Ödeme Alındı"}</button>
             </div>
           </div>
-        </div>
+        </OrtaPencere>
       )}
     </div>
   );
@@ -2742,8 +2772,8 @@ const AdminPanel = ({ staff, onLogout }) => {
 
       {/* ── İşlem pencereleri ── */}
       {M && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 300, padding: 18, backdropFilter: "blur(4px)" }} onClick={kapat}>
-          <div style={{ width: "100%", maxWidth: 420, background: "var(--surf)", borderRadius: 20, padding: "22px 20px", animation: "fadeUp .3s ease-out", maxHeight: "90vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
+        <OrtaPencere kapat={kapat} baslik={M.v.ad} genislik={420}>
+          <div style={{ width: "100%", maxWidth: 420, background: "var(--surf)", borderRadius: 20, padding: "22px 20px", maxHeight: "90vh", overflowY: "auto" }}>
             <div style={{ fontFamily: "var(--fh)", fontSize: 18, color: "var(--cream)", marginBottom: 2 }}>{{ lisans: "Lisans", askiya: "Askıya Al", duzenle: "Düzenle", sifre: "Yetkili Şifresini Sıfırla", sil: "İşletmeyi Sil" }[M.tip]}</div>
             <div style={{ fontSize: 14, color: "var(--muted)", marginBottom: 14 }}>{M.v.ad}</div>
 
@@ -2801,7 +2831,7 @@ const AdminPanel = ({ staff, onLogout }) => {
               {M.tip === "sil" && <button disabled={busy || M.onay.trim() !== M.v.ad} onClick={async () => { if (await act({ action: "venue_del", id: M.v.id, onay: M.onay.trim() }, `🗑 ${M.v.ad} kalıcı olarak silindi.`)) setModal(null); }} style={{ flex: 2, padding: "12px", background: M.onay.trim() === M.v.ad && !busy ? "rgba(192,64,64,.85)" : "var(--surf2)", border: "none", borderRadius: 10, color: M.onay.trim() === M.v.ad && !busy ? "#fff" : "var(--muted)", cursor: M.onay.trim() === M.v.ad ? "pointer" : "not-allowed", fontFamily: "var(--fh)", fontSize: 15, fontWeight: 600 }}>Kalıcı Olarak Sil</button>}
             </div>
           </div>
-        </div>
+        </OrtaPencere>
       )}
     </div>
   );
@@ -3563,8 +3593,8 @@ const StaffPanel = ({ staff, onLogout }) => {
           <button onClick={async () => { if (await sPay(mSes, tip, mTotal)) setMasaPopup(null); }} style={{flex:1,padding:"11px",background:"rgba(201,145,58,.15)",border:"1px solid rgba(201,145,58,.4)",borderRadius:11,color:"var(--gsoft)",cursor:"pointer",fontFamily:"var(--fh)",fontSize:14}}>{label}</button>
         );
         return (
-        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.88)",display:"flex",alignItems:"flex-end",justifyContent:"center",zIndex:300,backdropFilter:"blur(4px)"}} onClick={()=>setMasaPopup(null)}>
-          <div style={{width:"100%",maxWidth:525,background:"var(--surf)",borderRadius:"22px 22px 0 0",padding:"20px 18px 36px",maxHeight:"85vh",display:"flex",flexDirection:"column",animation:"fadeUp .3s ease-out"}} onClick={e=>e.stopPropagation()}>
+        <AltPanel kapat={() => setMasaPopup(null)} baslik={`Masa ${mt.masa_no}`}>
+          <div style={{width:"100%",maxWidth:525,background:"var(--surf)",borderRadius:"22px 22px 0 0",padding:"20px 18px 36px",maxHeight:"85vh",display:"flex",flexDirection:"column"}}>
             {/* Başlık */}
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14,flexShrink:0}}>
               <div>
@@ -3653,14 +3683,14 @@ const StaffPanel = ({ staff, onLogout }) => {
               </div>
             )}
           </div>
-        </div>
+        </AltPanel>
         );
       })()}
 
       {/* Garson sipariş popup */}
       {garsonOrder && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.9)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 300, backdropFilter: "blur(4px)" }}>
-          <div style={{ width: "100%", maxWidth: 525, background: "var(--surf)", borderRadius: "22px 22px 0 0", padding: "18px 16px 34px", maxHeight: "85vh", display: "flex", flexDirection: "column", animation: "fadeUp .3s ease-out" }}>
+        <AltPanel kapat={() => { setGarsonOrder(null); setGarsonCart([]); }} baslik={`Masa ${garsonOrder.masa_no} — sipariş ekle`}>
+          <div style={{ width: "100%", maxWidth: 525, background: "var(--surf)", borderRadius: "22px 22px 0 0", padding: "18px 16px 34px", maxHeight: "85vh", display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexShrink: 0 }}>
               <div>
                 <div style={{ fontFamily: "var(--fh)", fontSize: 19, color: "var(--cream)", display: "flex", alignItems: "center", gap: 8 }}><Ik i={IconPlus} s={21} style={{ color: "var(--gsoft)" }} />Sipariş Ekle</div>
@@ -3705,20 +3735,20 @@ const StaffPanel = ({ staff, onLogout }) => {
               {garsonLoading ? <Spin /> : `🛎 Gönder${garsonCart.length ? " (" + garsonCart.reduce((s, c) => s + c.price * c.qty, 0) + "₺)" : ""}`}
             </button>
           </div>
-        </div>
+        </AltPanel>
       )}
 
       {/* QR Modal */}
       {qrModal && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.92)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 300 }}>
-          <div style={{ background: "var(--surf)", borderRadius: 22, padding: "28px 24px", textAlign: "center", animation: "bounce .4s ease-out", maxWidth: 340 }}>
+        <OrtaPencere kapat={() => setQrModal(null)} baslik={`Masa ${qrModal.masa_no} QR kodu`} genislik={340}>
+          <div style={{ background: "var(--surf)", borderRadius: 22, padding: "28px 24px", textAlign: "center", maxWidth: 340 }}>
             <div style={{ fontFamily: "var(--fh)", fontSize: 20, color: "var(--cream)", marginBottom: 4 }}>Masa {qrModal.masa_no}</div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 18, wordBreak: "break-all" }}>{qrModal.url}</div>
             <img src={qrUrl(qrModal.url)} alt="QR" style={{ width: 240, height: 240, borderRadius: 12, border: "3px solid var(--gold)" }} />
             <div style={{ fontSize: 13, color: "var(--muted)", margin: "12px 0" }}>Sağ tıkla → Farklı kaydet → Yazıcıdan yazdır</div>
             <button onClick={() => setQrModal(null)} style={{ width: "100%", padding: "12px", background: "linear-gradient(135deg,var(--gold) 0%,#8b5e2a 100%)", border: "none", borderRadius: 12, color: "#0b0704", cursor: "pointer", fontFamily: "var(--fh)", fontSize: 16, fontWeight: 600 }}>Kapat</button>
           </div>
-        </div>
+        </OrtaPencere>
       )}
     </div>
   );
