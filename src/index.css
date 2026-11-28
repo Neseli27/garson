@@ -464,3 +464,28 @@ body[data-ui="panel"] .sg-ik { flex-shrink: 0; vertical-align: -0.18em; }
   body[data-ui="panel"][data-layout="desktop"] .sg-topbar-title { font-size: 26px; display: flex; align-items: center; gap: 10px; }
   body[data-ui="panel"][data-layout="desktop"] .sg-topbar-sub { font-size: 14px; margin-top: 3px; }
 }
+
+/* ══════════════════════════════════════════════════════════
+   v5.4 — İŞ EKRANLARINDA DİKKAT ÇEKME
+   Eski "blink" yazıyı %40'a kadar soldurup okunmaz yapıyordu.
+   Yerine: yazı sabit kalır, kutunun çevresinden dışa yayılan bir halka.
+   (Müşteri ekranındaki blink kullanımları aynı kaldı.)
+══════════════════════════════════════════════════════════ */
+@keyframes sgHalka {
+  0%   { box-shadow: 0 0 0 0 rgba(192,64,64,.55); }
+  70%  { box-shadow: 0 0 0 10px rgba(192,64,64,0); }
+  100% { box-shadow: 0 0 0 0 rgba(192,64,64,0); }
+}
+@keyframes sgHalkaAltin {
+  0%   { box-shadow: 0 0 0 0 rgba(192,138,53,.55); }
+  70%  { box-shadow: 0 0 0 10px rgba(192,138,53,0); }
+  100% { box-shadow: 0 0 0 0 rgba(192,138,53,0); }
+}
+/* Cihazda "hareketi azalt" açıksa personel panelinde animasyonlar durur */
+@media (prefers-reduced-motion: reduce) {
+  body[data-ui="panel"] *, body[data-ui="panel"] *::before, body[data-ui="panel"] *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

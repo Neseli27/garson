@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
+import { Toaster, toast } from "sonner";
 import {
   IconReceipt, IconArmchair, IconBell, IconSettings, IconBuildingStore, IconDeviceMobile, IconDeviceDesktop,
   IconLogout, IconUser, IconUsers, IconUserPlus, IconShieldCheck, IconBriefcase, IconChefHat, IconCashRegister,
@@ -37,6 +38,7 @@ const req = async (path, opts = {}) => {
       _authFailed = true; // paralel 401'lerde tek sefer
       localStorage.removeItem("sg_token");
       localStorage.removeItem("sg_staff");
+      // Bilerek alert: hemen ardından sayfa yenileniyor, toast görünmeden kaybolurdu
       alert("Oturumunuz sonlandırıldı. Başka bir cihazdan giriş yapılmış olabilir. Lütfen tekrar giriş yapın.");
       window.location.reload();
     }
@@ -493,9 +495,9 @@ const HesapView = ({ session, tableOrders, venueId, onCallWaiter }) => {
         body: JSON.stringify({ action: "notify", venue_id: venueId, session_id: session.id, masa_no: session.masa_no, type: "hesap", payment: pay }),
       });
       const r = await res.json();
-      if (r.error) { alert(r.error); }
+      if (r.error) { toast.error(r.error); }
       else { setSent(true); setSentPay(pay); setPayModal(false); playBeep(550, .35, 2); }
-    } catch { alert("Bağlantı hatası, tekrar deneyin."); }
+    } catch { toast.error("Bağlantı hatası, tekrar deneyin."); }
     setBusy(false);
   };
 
@@ -703,7 +705,7 @@ const CustomerChat = ({ session, venueAd }) => {
     if (listening) { recRef.current?.stop(); return; }
     if (speaking) { window.speechSynthesis?.cancel(); setSpeaking(false); }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { alert("Lütfen Chrome kullanın."); return; }
+    if (!SR) { toast.error("Sesli komut için Chrome kullanın."); return; }
     const r = new SR(); r.lang = "tr-TR"; r.continuous = false; r.interimResults = false;
     r.onstart = () => setListening(true);
     r.onresult = e => { setListening(false); send(e.results[0][0].transcript); };
@@ -723,7 +725,7 @@ const CustomerChat = ({ session, venueAd }) => {
     try {
       const r = await post("order.php", { action: "create", session_id: session.id, venue_id: session.venue_id, masa_no: session.masa_no, urunler, toplam, not: cartNote.trim() });
       if (r.error || !r.order) {
-        alert(r.code === "INACTIVE" ? "Oturumunuz sona ermiş. Lütfen QR kodu yeniden okutun." : (r.error || "Sipariş gönderilemedi, tekrar deneyin."));
+        toast.error(r.code === "INACTIVE" ? "Oturumunuz sona ermiş. Lütfen QR kodu yeniden okutun." : (r.error || "Sipariş gönderilemedi, tekrar deneyin."));
         setOrderLoading(false);
         return;
       }
@@ -733,8 +735,9 @@ const CustomerChat = ({ session, venueAd }) => {
       const kesin = r.order.urunler || urunler;
       const summary = kesin.map(u => `${u.adet}× ${u.ad}`).join(", ");
       setMsgs(p => [...p, { role: "assistant", content: `✅ Siparişiniz garsonumuza iletildi: ${summary} (${r.order.toplam ?? toplam}₺). Garsonumuz onaylayınca mutfağa gönderilecek.`, id: Date.now(), time: ts() }]);
+      toast.success(`Siparişiniz garsona iletildi: ${summary}`);
       setTab("hesap"); // müşteri siparişin durumunu izlesin
-    } catch { alert("Bağlantı hatası, tekrar deneyin."); }
+    } catch { toast.error("Bağlantı hatası, tekrar deneyin."); }
     setOrderLoading(false);
   };
 
@@ -746,8 +749,8 @@ const CustomerChat = ({ session, venueAd }) => {
         body: JSON.stringify({ action: "notify", venue_id: session.venue_id, session_id: session.id, masa_no: session.masa_no, type: "garson" }),
       });
       playBeep(440, .3, 2);
-      alert("✓ Garson çağrıldı!");
-    } catch { alert("Bağlantı hatası, tekrar deneyin."); }
+      toast.success("Garson çağrıldı. Birazdan masanızda.");
+    } catch { toast.error("Bağlantı hatası, tekrar deneyin."); }
   };
 
   const cartCount = cart.reduce((s, c) => s + c.qty, 0);
@@ -982,7 +985,6 @@ const MenuManager = ({ venueId, parentMenu, parentFetch }) => {
   const [cats, setCats]       = useState([]);    // string[]
   const [items, setItems]     = useState([]);    // tüm ürünler flat
   const [loading, setLoading] = useState(true);
-  const [msg, setMsg]         = useState("");
 
   // Kategori formu
   const [catName, setCatName]   = useState("");
@@ -1060,7 +1062,7 @@ const MenuManager = ({ venueId, parentMenu, parentFetch }) => {
       }
       // Parent'ı da güncelle
       if (parentFetch) parentFetch();
-    } catch(e) { setMsg("❌ Yüklenemedi: " + e.message); }
+    } catch(e) { flash("❌ Yüklenemedi: " + e.message); }
     setLoading(false);
   };
 
@@ -1069,7 +1071,13 @@ const MenuManager = ({ venueId, parentMenu, parentFetch }) => {
 
   useEffect(() => { load(); }, []);
 
-  const flash = (m) => { setMsg(m); setTimeout(() => setMsg(""), 3000); };
+  // Bildirim (Sonner). Önekteki işarete göre tür: ❌ hata, ⚠️ uyarı, diğerleri başarı.
+  const flash = (m) => {
+    const metin = m.replace(/^(✅|❌|⚠️|🗑|⏸|▶)\s*/u, "");
+    if (m.startsWith("❌")) toast.error(metin);
+    else if (m.startsWith("⚠️")) toast(metin);
+    else toast.success(metin);
+  };
 
   /* ── KATEGORİ EKLE ── */
   const addCat = async () => {
@@ -1171,12 +1179,6 @@ const MenuManager = ({ venueId, parentMenu, parentFetch }) => {
 
   return (
     <div>
-      {/* Mesaj */}
-      {msg && (
-        <div style={{ padding:"10px 14px", background: msg.startsWith("✅")||msg.startsWith("▶")||msg.startsWith("🗑") ? "rgba(58,138,92,.15)" : "rgba(192,64,64,.15)", border:`1px solid ${msg.startsWith("✅")||msg.startsWith("▶")||msg.startsWith("🗑") ? "rgba(58,138,92,.4)" : "rgba(192,64,64,.4)"}`, borderRadius:10, fontSize:14, color: msg.startsWith("✅")||msg.startsWith("▶")||msg.startsWith("🗑") ? "var(--c-green)" : "var(--c-red)", marginBottom:14, animation:"fadeIn .2s" }}>
-          {msg}
-        </div>
-      )}
 
       {/* Alt sekmeler */}
       <div style={{ display:"flex", background:"var(--surf2)", borderRadius:12, padding:3, marginBottom:16 }}>
@@ -1498,7 +1500,7 @@ const QRManager = ({ tables, venueAd }) => {
   // A4 sayfası (9 veya 16 QR)
   const downloadA4 = async (perPage = 9) => {
     const sel = tables.filter(t => selected.has(t.id));
-    if (!sel.length) { alert("Önce masa seçin"); return; }
+    if (!sel.length) { toast("Önce masa seçin."); return; }
 
     const cols  = perPage === 9 ? 3 : 4;
     const rows  = perPage === 9 ? 3 : 4;
@@ -1739,7 +1741,6 @@ const TemaEditor = ({ venueId }) => {
   const [logo,      setLogo]      = useState("");
   const [upLogo,    setUpLogo]    = useState(false);
   const [loaded,    setLoaded]    = useState(false);
-  const [saved,     setSaved]     = useState(false);
   const logoRef = useRef(null);
 
   useEffect(() => {
@@ -1791,7 +1792,8 @@ const TemaEditor = ({ venueId }) => {
         _token: token
       })
     }).then(r=>r.json());
-    if (r.ok) { setSaved(true); setTimeout(()=>setSaved(false), 2500); }
+    if (r.ok) toast.success("Tema kaydedildi.", { description: "Müşterileriniz QR okuttuğunda yeni görünümü görecek." });
+    else toast.error(r.error || "Tema kaydedilemedi.");
   };
 
   if (!loaded) return null;
@@ -1874,7 +1876,6 @@ const TemaEditor = ({ venueId }) => {
         </div>
       </div>
 
-      {saved && <div style={{ fontSize:13, color:"var(--c-green)", marginBottom:8, textAlign:"center" }}>✅ Tema kaydedildi. Müşterileriniz QR okuttuğunda yeni görünümü görecek.</div>}
       <button onClick={save} style={{ width:"100%", padding:"11px", background:`linear-gradient(135deg,${primary},${primary}aa)`, border:"none", borderRadius:10, color:bg, cursor:"pointer", fontFamily:"var(--fh)", fontSize:14, fontWeight:600 }}>
         Temayı Kaydet
       </button>
@@ -1889,7 +1890,6 @@ const MekanBilgiEditor = ({ venueId }) => {
   const [bilgi,         setBilgi]         = useState("");
   const [gorselGiris,   setGorselGiris]   = useState("");
   const [gorselTesekkur,setGorselTesekkur]= useState("");
-  const [saved,  setSaved]  = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [upGiris,    setUpGiris]    = useState(false);
   const [upTesekkur, setUpTesekkur] = useState(false);
@@ -1927,7 +1927,8 @@ const MekanBilgiEditor = ({ venueId }) => {
       headers:{ "Content-Type":"application/json", Authorization:`Bearer ${token}` },
       body: JSON.stringify({ action:"venue_update", mekan_bilgi:bilgi, gorsel_giris:gorselGiris, gorsel_tesekkur:gorselTesekkur, _token:token })
     }).then(r=>r.json());
-    if (r.ok) { setSaved(true); setTimeout(()=>setSaved(false), 2500); }
+    if (r.ok) toast.success("Kaydedildi.");
+    else toast.error(r.error || "Kaydedilemedi.");
   };
 
   if (!loaded) return null;
@@ -1987,7 +1988,6 @@ const MekanBilgiEditor = ({ venueId }) => {
         rows={3} style={{ width:"100%", background:"var(--surf)", border:"1px solid var(--bord)", borderRadius:9, padding:"10px 13px", color:"var(--cream)", fontSize:14, outline:"none", resize:"vertical", lineHeight:1.6 }}
       />
       </>}
-      {saved && <div style={{ fontSize:13, color:"var(--c-green)", marginTop:6 }}>✅ Kaydedildi</div>}
       <button onClick={save} style={{ width:"100%", padding:"11px", marginTop:10, background:"linear-gradient(135deg,var(--gold) 0%,#8b5e2a 100%)", border:"none", borderRadius:10, color:"#0b0704", cursor:"pointer", fontFamily:"var(--fh)", fontSize:14, fontWeight:600 }}>Kaydet</button>
     </div>
   );
@@ -2098,14 +2098,15 @@ const StaffManager = ({ tables, onChange }) => {
   const toggle = async p => {
     if (p.aktif && !window.confirm(`${p.ad} pasifleştirilsin mi? Oturumu kapanır${p.rol === "garson" ? ", masaları boşa çıkar" : ""}.`)) return;
     const r = await post("panel.php", { action: "staff_toggle", id: p.id, aktif: p.aktif ? 0 : 1 });
-    if (r.error) alert(r.error);
+    if (r.error) toast.error(r.error);
     load(); onChange && onChange();
   };
   const resetPass = async p => {
     const yeni = window.prompt(`${p.ad} için yeni geçici şifre (en az 6 karakter):`);
     if (!yeni) return;
     const r = await post("panel.php", { action: "staff_pass", id: p.id, sifre: yeni.trim() });
-    if (r.error) alert(r.error); else alert(`Geçici şifre ayarlandı: ${yeni.trim()}\n${p.ad} ilk girişte kendi şifresini belirleyecek.`);
+    // Şifre bilgisi kendiliğinden kapanmaz; işletmeci not alıp kapatır
+    if (r.error) toast.error(r.error); else toast.success(`Geçici şifre: ${yeni.trim()}`, { description: `${p.ad} ilk girişte kendi şifresini belirleyecek.`, duration: Infinity, closeButton: true });
     load();
   };
 
@@ -2113,7 +2114,7 @@ const StaffManager = ({ tables, onChange }) => {
   const assign = async ids => {
     if (!ids.length) return;
     const r = await post("panel.php", { action: "table_assign", ids, garson_id: sel });
-    if (r.error) alert(r.error);
+    if (r.error) toast.error(r.error);
     onChange && onChange();
   };
   const assignRange = () => {
@@ -2125,7 +2126,7 @@ const StaffManager = ({ tables, onChange }) => {
       else { const n = parseInt(p); if (n > 0) nums.add(n); }
     });
     const ids = tables.filter(t => nums.has(parseInt(t.masa_no))).map(t => t.id);
-    if (!ids.length) { alert("Bu numaralarda masa bulunamadı."); return; }
+    if (!ids.length) { toast("Bu numaralarda masa bulunamadı."); return; }
     assign(ids); setAralik("");
   };
   const selAd = sel ? (garsonlar.find(g => g.id === sel)?.ad || "") : "";
@@ -2279,7 +2280,7 @@ const KitchenPanel = ({ staff, onLogout }) => {
     busy.current.add(id);
     try {
       const r = await post("order.php", { action: "status", id, status });
-      if (r.error && r.code !== "STALE") alert(r.error);
+      if (r.error && r.code !== "STALE") toast.error(r.error);
       await load();
     } finally { setTimeout(() => busy.current.delete(id), 800); }
   };
@@ -2314,7 +2315,7 @@ const KitchenPanel = ({ staff, onLogout }) => {
   return (
     <div style={{ minHeight: "100vh", height: "100vh", display: "flex", flexDirection: "column", background: "var(--bg)" }}>
       <RoleHeader staff={staff} ikon={IconChefHat} rolAd="Mutfak" onLogout={onLogout} err={err}
-        sag={gelen.length > 0 && <div style={{ background: "var(--red)", color: "#fff", borderRadius: 20, padding: "3px 12px", fontSize: 13.5, fontWeight: 600, animation: "blink 1.4s ease-in-out infinite" }}>{gelen.length} yeni</div>} />
+        sag={gelen.length > 0 && <div style={{ background: "var(--red)", color: "#fff", borderRadius: 20, padding: "3px 12px", fontSize: 13.5, fontWeight: 600, animation: "sgHalka 1.8s ease-out infinite" }}>{gelen.length} yeni</div>} />
       <div style={{ flex: 1, overflowY: "auto", padding: 14 }}>
         {loading ? <div style={{ textAlign: "center", color: "var(--muted)", marginTop: 60 }}>Yükleniyor...</div> : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(270px,1fr))", gap: 16, alignItems: "start" }}>
@@ -2371,7 +2372,7 @@ const CashierPanel = ({ staff, onLogout }) => {
     if (!onay || busy) return;
     setBusy(true);
     const r = await post("session.php", { action: "pay", id: onay.ses.id, odeme_tip: onay.tip });
-    if (r.error) alert(r.error); else playBeep(660, .25, 2);
+    if (r.error) toast.error(r.error); else playBeep(660, .25, 2);
     setOnay(null); setBusy(false); load();
   };
 
@@ -2390,7 +2391,7 @@ const CashierPanel = ({ staff, onLogout }) => {
   return (
     <div style={{ minHeight: "100vh", height: "100vh", display: "flex", flexDirection: "column", background: "var(--bg)" }}>
       <RoleHeader staff={staff} ikon={IconCashRegister} rolAd="Kasa" onLogout={onLogout} err={err}
-        sag={isteyen > 0 && <div style={{ background: "var(--red)", color: "#fff", borderRadius: 20, padding: "3px 12px", fontSize: 13.5, fontWeight: 600, animation: "blink 1.4s ease-in-out infinite" }}>{isteyen} hesap</div>} />
+        sag={isteyen > 0 && <div style={{ background: "var(--red)", color: "#fff", borderRadius: 20, padding: "3px 12px", fontSize: 13.5, fontWeight: 600, animation: "sgHalka 1.8s ease-out infinite" }}>{isteyen} hesap</div>} />
       <div style={{ flex: 1, overflowY: "auto", padding: 14 }}>
         {loading ? <div style={{ textAlign: "center", color: "var(--muted)", marginTop: 60 }}>Yükleniyor...</div> : <>
           {/* Bugünkü tahsilat */}
@@ -2415,7 +2416,7 @@ const CashierPanel = ({ staff, onLogout }) => {
                     <div style={{ fontFamily: "var(--fh)", fontSize: 26, color: "var(--gsoft)" }}>{x.toplam}₺</div>
                   </div>
                   <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>{x.siparis_n} sipariş · açılış {x.created_at?.slice(11, 16)}</div>
-                  {!!x.hesap_istendi && <div style={{ marginTop: 8, padding: "6px 10px", background: "rgba(201,145,58,.16)", border: "1px solid rgba(201,145,58,.45)", borderRadius: 9, fontSize: 14.5, color: "var(--gsoft)", animation: "blink 2s ease-in-out infinite" }}>🔔 Hesap istedi · {ODEME_AD[x.odeme_tip] || x.odeme_tip || ""}</div>}
+                  {!!x.hesap_istendi && <div style={{ marginTop: 8, padding: "6px 10px", background: "rgba(201,145,58,.16)", border: "1px solid rgba(201,145,58,.45)", borderRadius: 9, fontSize: 14.5, color: "var(--gsoft)", animation: "sgHalkaAltin 1.8s ease-out infinite" }}>🔔 Hesap istedi · {ODEME_AD[x.odeme_tip] || x.odeme_tip || ""}</div>}
                   {x.teyitsiz_n > 0 && <div style={{ marginTop: 8, fontSize: 13.5, color: "var(--c-red)" }}>⏳ {x.teyitsiz_n} sipariş garson teyidi bekliyor — teyit ya da iptal edilmeden hesap kapatılamaz.</div>}
                   <button onClick={() => setAcik(detay ? null : x.id)} style={{ marginTop: 8, background: "none", border: "none", color: "var(--muted)", fontSize: 13.5, cursor: "pointer", padding: 0, textDecoration: "underline" }}>{detay ? "Detayı gizle" : "Hesap detayı"}</button>
                   {detay && (
@@ -2848,13 +2849,13 @@ const StaffPanel = ({ staff, onLogout }) => {
   const sAct = async (id, durum, vid_) => { await post("session.php", { action: "update", id, durum, venue_id: vid_ || vid }); fetchAll(); };
   const sClose = async (id, vid_) => {
     const r = await post("session.php", { action: "close", id, venue_id: vid_ || vid });
-    if (r.error) alert(r.error);
+    if (r.error) toast.error(r.error);
     fetchAll();
   };
   const sPay = async (ses, tip, tutar) => {
     if (!window.confirm(`Masa ${ses.masa_no} — ${tutar}₺ ${tip === "nakit" ? "NAKİT" : "KART"} olarak tahsil edildi mi?\nOnaylayınca masa hesabı kapanır.`)) return false;
     const r = await post("session.php", { action: "pay", id: ses.id, odeme_tip: tip });
-    if (r.error) { alert(r.error); fetchAll(); return false; }
+    if (r.error) { toast.error(r.error); fetchAll(); return false; }
     playBeep(660, .25, 2); fetchAll(); return true;
   };
   const oActBusy = useRef(new Set());
@@ -2863,7 +2864,7 @@ const StaffPanel = ({ staff, onLogout }) => {
     oActBusy.current.add(id);
     try {
       const r = await post("order.php", { action: "status", id, status });
-      if (r.error && r.code !== "STALE") alert(r.error); // STALE: başka biri az önce işlem yaptı → liste yenilenir
+      if (r.error && r.code !== "STALE") toast.error(r.error); // STALE: başka biri az önce işlem yaptı → liste yenilenir
       await fetchAll();
     } finally {
       setTimeout(() => oActBusy.current.delete(id), 800);
@@ -2877,7 +2878,7 @@ const StaffPanel = ({ staff, onLogout }) => {
     const urunler = garsonCart.map(c => ({ ad: c.name, adet: c.qty, fiyat: c.price, bekleme: c.wait || 5 }));
     const toplam = garsonCart.reduce((s, c) => s + c.price * c.qty, 0);
     const r = await post("order.php", { action: "create", session_id: garsonOrder.id, venue_id: vid, masa_no: garsonOrder.masa_no, urunler, toplam, not: garsonNote.trim() });
-    if (r.error) { alert(r.error); setGarsonLoading(false); fetchAll(); return; }
+    if (r.error) { toast.error(r.error); setGarsonLoading(false); fetchAll(); return; }
     setGarsonCart([]); setGarsonOrder(null); setGarsonNote(""); playBeep(660, .25, 2); fetchAll();
     setGarsonLoading(false);
   };
@@ -2916,7 +2917,7 @@ const StaffPanel = ({ staff, onLogout }) => {
   const orderCard = o => {
     const gec = o.status === "yeni" && (o.bekleme_sn || 0) >= GECIKME_SN;
     return (
-      <div key={o.id} style={{ ...card({ border: `1px solid rgba(${osOf(o.status).rgb},${gec ? ".8" : ".45"})`, animation: gec ? "blink 1.6s ease-in-out infinite" : "none" }) }}>
+      <div key={o.id} style={{ ...card({ border: `1px solid rgba(${osOf(o.status).rgb},${gec ? ".8" : ".45"})`, animation: gec ? "sgHalka 1.8s ease-out infinite" : "none" }) }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <div style={{ fontFamily: "var(--fh)", fontSize: 21, color: "var(--gsoft)" }}>Masa {o.masa_no}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", justifyContent: "flex-end" }}>
@@ -3022,7 +3023,7 @@ const StaffPanel = ({ staff, onLogout }) => {
         <div className="sg-topbar-sub">{topbarNow.sub}</div>
       </div>
       {newTotal > 0 && !isAdmin && (
-        <div style={{ background: "var(--red)", color: "#fff", borderRadius: 20, padding: "4px 14px", fontSize: 14, fontWeight: 600, animation: "blink 1.4s ease-in-out infinite" }}>
+        <div style={{ background: "var(--red)", color: "#fff", borderRadius: 20, padding: "4px 14px", fontSize: 14, fontWeight: 600, animation: "sgHalka 1.8s ease-out infinite" }}>
           {newTotal} yeni
         </div>
       )}
@@ -3081,7 +3082,7 @@ const StaffPanel = ({ staff, onLogout }) => {
           </div>
         </div>
         {newTotal > 0 && (
-          <div style={{ background: "var(--red)", color: "#fff", borderRadius: 20, padding: "3px 12px", fontSize: 13, fontWeight: 600, animation: "blink 1.4s ease-in-out infinite" }}>
+          <div style={{ background: "var(--red)", color: "#fff", borderRadius: 20, padding: "3px 12px", fontSize: 13, fontWeight: 600, animation: "sgHalka 1.8s ease-out infinite" }}>
             {newTotal}
           </div>
         )}
@@ -3137,7 +3138,7 @@ const StaffPanel = ({ staff, onLogout }) => {
 
         {/* ── v5: Geciken teyit uyarısı — her sekmede görünür ── */}
         {!loading && geciken.length > 0 && (
-          <div onClick={() => setTab("bekleyen")} style={{ padding: "11px 14px", marginBottom: 14, borderRadius: 12, cursor: "pointer", background: "rgba(192,64,64,.16)", border: "1px solid rgba(192,64,64,.6)", animation: "blink 1.6s ease-in-out infinite" }}>
+          <div onClick={() => setTab("bekleyen")} style={{ padding: "11px 14px", marginBottom: 14, borderRadius: 12, cursor: "pointer", background: "rgba(192,64,64,.16)", border: "1px solid rgba(192,64,64,.6)", animation: "sgHalka 1.8s ease-out infinite" }}>
             <div style={{ fontFamily: "var(--fh)", fontSize: 15, color: "var(--c-red)" }}>⚠️ {geciken.length} sipariş {Math.floor(GECIKME_SN / 60)} dakikadan uzun süredir garson teyidi bekliyor</div>
             <div style={{ fontSize: 13.5, color: "var(--cream)", marginTop: 3 }}>{geciken.map(o => `Masa ${o.masa_no} (${fmtSure(o.bekleme_sn || 0)})`).join(" · ")}</div>
           </div>
@@ -3207,7 +3208,7 @@ const StaffPanel = ({ staff, onLogout }) => {
                       background: dolu ? "var(--surf2)" : "var(--surf)",
                       border:`1px solid ${hasNew?"rgba(192,64,64,.6)":hasRdy?"rgba(58,138,92,.9)":dolu?"rgba(58,138,92,.4)":benimMasa?"rgba(201,145,58,.45)":"var(--bord)"}`,
                       borderRadius:12, padding:"10px 8px", textAlign:"center", cursor:"pointer",
-                      animation: hasNew?"blink 2s ease-in-out infinite":"none",
+                      animation: hasNew?"sgHalka 1.8s ease-out infinite":"none",
                       transition:"transform .15s, box-shadow .15s",
                       position:"relative",
                     }}
@@ -3507,7 +3508,7 @@ const StaffPanel = ({ staff, onLogout }) => {
                     if (!hedef) return;
                     const hedefMasa = parseInt(hedef);
                     const hedefSes = sessions.find(x=>x.durum==="aktif"&&parseInt(x.masa_no)===hedefMasa);
-                    if (!hedefSes || hedefSes.id === mSes.id) { alert(`Masa ${hedefMasa} aktif değil veya bulunamadı.`); return; }
+                    if (!hedefSes || hedefSes.id === mSes.id) { toast(`Masa ${hedefMasa} aktif değil veya bulunamadı.`); return; }
                     if (!window.confirm(`Masa ${mt.masa_no} → Masa ${hedefMasa} birleştirilsin mi?`)) return;
                     // Siparişleri hedef session'a taşı, sonra boşalan masayı kapat
                     Promise.all(
@@ -3778,9 +3779,10 @@ export default function App() {
   return (
     <>
       {renderScreen()}
-      {intro && (isCustomer
-        ? <Intro title={qrInfo?.venue_ad || "Hoş geldiniz"} sub={qrInfo ? `Masa ${qrInfo.masa_no} · Hoş geldiniz` : ""} logo={qrInfo?.logo_url} gorsel={gorselGiris_} ready={!qrLoading} onDone={endIntro} />
-        : <Intro title="Sanal Garson" sub="Kafe ve restoranlar için dijital servis" onDone={endIntro} />)}
+      {/* Açılış introsu yalnızca müşteri ekranında; personel paneli beklemeden açılır */}
+      {intro && isCustomer && <Intro title={qrInfo?.venue_ad || "Hoş geldiniz"} sub={qrInfo ? `Masa ${qrInfo.masa_no} · Hoş geldiniz` : ""} logo={qrInfo?.logo_url} gorsel={gorselGiris_} ready={!qrLoading} onDone={endIntro} />}
+      {/* Bildirimler (Sonner) — müşteri ekranı koyu, personel paneli açık temada */}
+      <Toaster position="top-center" richColors closeButton theme={isCustomer ? "dark" : "light"} toastOptions={{ duration: 5000, style: { fontFamily: "var(--fb)", fontSize: 15 } }} />
     </>
   );
 }
