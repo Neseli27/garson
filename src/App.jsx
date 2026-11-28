@@ -3159,7 +3159,7 @@ const StaffPanel = ({ staff, onLogout }) => {
         {/* ── SİPARİŞLER (teyit → mutfak → teslim) ── */}
         {!loading && tab === "bekleyen" && (
           qTeyit.length + qHazir.length + qMutfak.length === 0
-            ? <div style={{ textAlign: "center", color: "var(--muted)", marginTop: 60 }}><div style={{ fontSize: 36 }}>✅</div><div style={{ marginTop: 12, fontSize: 15, fontStyle: "italic" }}>İşlem bekleyen sipariş yok</div></div>
+            ? <div style={{ textAlign: "center", color: "var(--muted)", marginTop: 60 }}><span style={{ width: 72, height: 72, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--gsoft)", background: "radial-gradient(circle at 50% 60%, rgba(233,189,125,.18) 0%, transparent 70%)", border: "1px solid var(--bord)" }}><Ik i={IconCircleCheck} s={38} st={1.4} /></span><div style={{ marginTop: 14, fontSize: 15.5, color: "var(--cream)" }}>İşlem bekleyen sipariş yok</div></div>
             : <>
               {kuyruk("⏳ TEYİT BEKLEYEN — masaya gidip onaylayın", qTeyit, "var(--c-red)")}
               {kuyruk("✅ HAZIR — masaya teslim edilecek", qHazir, "var(--c-green)")}
