@@ -398,72 +398,163 @@ input, textarea, button, select {
 }
 
 /* ══════════════════════════════════════════════════════════
-   v5.3 — PERSONEL PANELİ AÇIK TEMA  (body[data-ui="panel"])
+   v5.5 — PERSONEL PANELİ: KOYU KAHVE TASARIM  (body[data-ui="panel"])
    Giriş, işletmeci, garson, mutfak, kasa ve süper admin ekranları.
-   Müşteri ekranı işletmenin kendi Marka temasıyla (koyu) kalır.
+   Müşteri ekranı işletmenin kendi Marka temasıyla kalır.
+   Murat'ın kararı (28 Kasım 2026): 16 Kasım'daki açık temanın yerine
+   koyu kahve zemin, krem çerçeveli kartlar, büyük ve yüksek karşıtlıklı yazı.
    Değişkenler body'de tanımlandığı için applyTheme'in <html>'e
    yazdığı mekân renkleri panelde geçersiz kalır.
 ══════════════════════════════════════════════════════════ */
 body[data-ui="panel"] {
-  /* surf2 = kartlar (beyaz), surf = kart içindeki giriş kutuları ve ikincil düğmeler (açık krem) */
-  --bg:    #f4eee4;
-  --surf:  #faf6ef;
-  --surf2: #ffffff;
-  --bord:  #e3d5bf;
-  --gold:  #c08a35;
-  --gsoft: #8a5a14;
-  --gdim:  rgba(192,138,53,0.16);
-  --cream: #2a1d12;
-  --muted: #6b5640;
-  --red:   #b83a3a;
-  --green: #2f7a4f;
-  --blue:  #2f5f8f;
-  --c-red:   #b23434;
-  --c-green: #1f7a47;
-  --c-blue:  #2a62a0;
+  /* surf2 = kartlar, surf = kart içindeki giriş kutuları ve ikincil düğmeler */
+  --bg:    #0e0a08;
+  --surf:  #1e1610;
+  --surf2: #18120e;
+  --bord:  rgba(241,228,207,.15);
+  --gold:  #d29a4c;
+  --gsoft: #e9bd7d;
+  --gdim:  rgba(233,189,125,.14);
+  --cream: #f4ead9;
+  --muted: #c0ae95;
+  --red:   #c8504b;
+  --green: #3c9466;
+  --blue:  #4a80bd;
+  --c-red:   #f2928b;
+  --c-green: #78d3a0;
+  --c-blue:  #93bdee;
+  --cerceve: #f1e4cf;               /* seçili / odaktaki öğenin krem çerçevesi */
   --fb: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  background: var(--bg);
+  background:
+    radial-gradient(ellipse 70% 45% at 22% 0%, rgba(120,78,40,.28) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 40% at 90% 100%, rgba(90,58,30,.18) 0%, transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--cream);
   font-family: var(--fb);
 }
-body[data-ui="panel"] #root { background: var(--bg); }
-body[data-ui="panel"] ::placeholder { color: #9a8670; opacity: 1; }
+body[data-ui="panel"] #root { background: transparent; }
+body[data-ui="panel"] ::placeholder { color: #8f7e68; opacity: 1; }
 body[data-ui="panel"] ::-webkit-scrollbar { width: 8px; height: 8px; }
-body[data-ui="panel"] ::-webkit-scrollbar-thumb { background: rgba(107,86,64,.28); border-radius: 4px; }
+body[data-ui="panel"] ::-webkit-scrollbar-thumb { background: rgba(241,228,207,.16); border-radius: 4px; }
 body[data-ui="panel"] input:focus,
 body[data-ui="panel"] textarea:focus,
-body[data-ui="panel"] select:focus { border-color: var(--gold) !important; box-shadow: 0 0 0 3px rgba(192,138,53,.18); }
+body[data-ui="panel"] select:focus { border-color: var(--cerceve) !important; box-shadow: 0 0 0 3px rgba(241,228,207,.10); }
+body[data-ui="panel"] input[type="date"] { color-scheme: dark; }
+/* Klavye ile gezinmede odak: krem çerçeve */
+body[data-ui="panel"] button:focus-visible,
+body[data-ui="panel"] a:focus-visible { outline: 2px solid var(--cerceve); outline-offset: 2px; }
 
 /* Simgeler (Tabler) yazıyla aynı hizada dursun */
 body[data-ui="panel"] .sg-ik { flex-shrink: 0; vertical-align: -0.18em; }
 
+/* ── Kart (Yönetim açılışı) ─────────────────────────────── */
+body[data-ui="panel"] .sg-kart {
+  display: flex; flex-direction: column; padding: 0; text-align: left; cursor: pointer;
+  background: var(--surf2); color: var(--cream); font-family: var(--fb);
+  border: 1px solid rgba(241,228,207,.20); border-radius: 16px; overflow: hidden;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+body[data-ui="panel"] .sg-kart:hover,
+body[data-ui="panel"] .sg-kart.secili,
+body[data-ui="panel"] .sg-kart:focus-visible {
+  border-color: var(--cerceve);
+  box-shadow: 0 0 0 1px var(--cerceve), 0 10px 30px rgba(0,0,0,.35);
+  outline: none;
+}
+body[data-ui="panel"] .sg-kart:active { transform: scale(.985); }
+body[data-ui="panel"] .sg-kart-sahne {
+  height: 104px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px;
+  color: var(--gsoft); position: relative;
+  background:
+    radial-gradient(ellipse 45% 70% at 50% 105%, rgba(233,189,125,.26) 0%, transparent 70%),
+    linear-gradient(180deg, #231a13 0%, #120d0a 100%);
+}
+/* simgenin altında "ışıklı zemin" çizgisi */
+body[data-ui="panel"] .sg-kart-sahne::after {
+  content: ""; position: absolute; left: 30%; right: 30%; bottom: 9px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(233,189,125,.55), transparent);
+}
+body[data-ui="panel"] .sg-kart-alt {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px; font-size: 16px; font-weight: 600;
+}
+body[data-ui="panel"] .sg-ik-kutu {
+  width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(241,228,207,.07); border: 1px solid rgba(241,228,207,.12); color: var(--cream);
+}
+body[data-ui="panel"] .sg-ok { margin-left: auto; color: var(--muted); display: inline-flex; }
+@media (max-width: 599px) {
+  body[data-ui="panel"] .sg-kart-sahne { height: 78px; padding-bottom: 10px; }
+  body[data-ui="panel"] .sg-kart-alt { font-size: 14.5px; padding: 10px 11px; gap: 8px; }
+  body[data-ui="panel"] .sg-ik-kutu { width: 26px; height: 26px; }
+}
+/* Sağdaki önizleme ve açıklama kutuları */
+body[data-ui="panel"] .sg-onizleme {
+  height: 190px; border-radius: 16px; border: 1px solid var(--bord); color: var(--gsoft);
+  display: flex; align-items: center; justify-content: center; margin-bottom: 12px;
+  background:
+    radial-gradient(ellipse 55% 60% at 50% 95%, rgba(233,189,125,.28) 0%, transparent 70%),
+    linear-gradient(180deg, #1f1712 0%, #0f0b08 100%);
+}
+body[data-ui="panel"] .sg-aciklama {
+  border: 1px solid var(--bord); border-radius: 14px; padding: 14px 16px;
+  background: rgba(241,228,207,.03); color: var(--muted); font-size: 14.5px; line-height: 1.6;
+}
+/* Bölümden Yönetim'e dönüş düğmesi */
+body[data-ui="panel"] .sg-geri {
+  display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px 7px 8px; cursor: pointer;
+  background: rgba(241,228,207,.05); border: 1px solid var(--bord); border-radius: 10px;
+  color: var(--cream); font-family: var(--fb); font-size: 14.5px; font-weight: 600;
+}
+body[data-ui="panel"] .sg-geri:hover { border-color: var(--cerceve); }
+
 /* Telefon çerçevesi (garson ve dar mod) */
 @media (min-width: 600px) {
-  body[data-ui="panel"]:not([data-layout]) { background: #e8ddcb; }
+  body[data-ui="panel"]:not([data-layout]) { background: #070504; }
   body[data-ui="panel"]:not([data-layout]) #root {
-    box-shadow: 0 0 0 1px #e3d5bf, 0 24px 60px rgba(70,45,20,.18);
+    background: var(--bg);
+    box-shadow: 0 0 0 1px rgba(241,228,207,.14), 0 30px 80px rgba(0,0,0,.7);
   }
 }
 
 /* Masaüstü: kenar çubuğu ve üst çubuk */
 @media (min-width: 900px) {
-  body[data-ui="panel"][data-layout="desktop"] .sg-shell { grid-template-columns: 240px 1fr; }
+  body[data-ui="panel"][data-layout="desktop"] .sg-shell { grid-template-columns: 250px 1fr; }
   body[data-ui="panel"][data-layout="desktop"] .sg-sidebar,
   body[data-ui="panel"][data-layout="desktop"] .sg-topbar {
-    box-shadow: 0 1px 2px rgba(70,45,20,.05), 0 10px 30px rgba(70,45,20,.06);
+    background: rgba(24,18,14,.82); border-color: rgba(241,228,207,.12);
+    box-shadow: 0 10px 40px rgba(0,0,0,.35);
   }
-  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar { background: #ffffff; }
-  body[data-ui="panel"][data-layout="desktop"] .sg-topbar { background: rgba(255,255,255,.94); }
-  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-logo { width: 54px; height: 54px; border-radius: 14px; color: var(--gsoft); background: var(--gdim); border-color: transparent; }
-  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-venue { font-size: 18px; }
+  body[data-ui="panel"][data-layout="desktop"] .sg-topbar { backdrop-filter: blur(10px); }
+  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-logo { width: 54px; height: 54px; border-radius: 14px; color: var(--gsoft); background: #0b0806; border-color: rgba(241,228,207,.22); }
+  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-venue { font-size: 19px; }
   body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-role { font-size: 13px; margin-top: 4px; }
-  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-btn { font-size: 15.5px; padding: 11px 12px; gap: 12px; color: #5e4a36; }
-  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-btn:hover { background: var(--surf2); color: var(--cream); }
-  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-btn.active { background: var(--gdim); color: var(--gsoft); }
+  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-btn {
+    font-size: 15.5px; padding: 9px 10px; gap: 11px; color: #d8c8b1; font-weight: 600;
+    border: 1.5px solid transparent;
+  }
+  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-btn:hover { background: rgba(241,228,207,.05); color: var(--cream); }
+  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-btn.active {
+    background: rgba(241,228,207,.06); color: var(--cream); border-color: var(--cerceve);
+  }
+  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-btn.active::before { display: none; }
+  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-footer .sg-sidebar-btn { font-weight: 500; color: var(--muted); }
   body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-badge { font-size: 12px; min-width: 22px; height: 22px; border-radius: 11px; }
-  body[data-ui="panel"][data-layout="desktop"] .sg-topbar-title { font-size: 26px; display: flex; align-items: center; gap: 10px; }
+  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-thumb {
+    margin-left: auto; width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center; color: var(--gsoft);
+    background:
+      radial-gradient(ellipse 60% 60% at 50% 100%, rgba(233,189,125,.25) 0%, transparent 70%),
+      linear-gradient(160deg, #2a1f16 0%, #120d0a 100%);
+    border: 1px solid rgba(241,228,207,.10);
+  }
+  body[data-ui="panel"][data-layout="desktop"] .sg-sidebar-badge ~ .sg-sidebar-thumb { margin-left: 8px; }
+  body[data-ui="panel"][data-layout="desktop"] .sg-topbar-title { font-size: 28px; display: flex; align-items: center; gap: 10px; }
   body[data-ui="panel"][data-layout="desktop"] .sg-topbar-sub { font-size: 14px; margin-top: 3px; }
 }
+/* Telefonda kenar çubuğu küçük resimleri gösterilmez */
+body[data-ui="panel"]:not([data-layout="desktop"]) .sg-sidebar-thumb { display: none; }
 
 /* ══════════════════════════════════════════════════════════
    v5.4 — İŞ EKRANLARINDA DİKKAT ÇEKME

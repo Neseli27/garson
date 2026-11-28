@@ -6,6 +6,7 @@ import {
   IconChartBar, IconBook, IconQrcode, IconPalette, IconInfoCircle, IconKey, IconCalendar, IconNote,
   IconPlayerPause, IconPlayerPlay, IconPencil, IconTrash, IconPlus, IconLock, IconCircleCheck, IconLink,
   IconCash, IconCreditCard, IconTrophy, IconPhoto, IconEye, IconSparkles, IconToolsKitchen2, IconCategory,
+  IconChevronLeft, IconChevronRight,
 } from "@tabler/icons-react";
 
 // Personel paneli simgeleri (Tabler, çizgi stil). Renk yazıdan gelir.
@@ -13,6 +14,15 @@ const Ik = ({ i: I, s = 18, st = 1.8, style }) => <I size={s} stroke={st} classN
 const ROL_IK = { superadmin: IconShieldCheck, isletmeci: IconBriefcase, garson: IconUser, mutfak: IconChefHat, kasa: IconCashRegister };
 // Küçük bölüm etiketi (BÜYÜK HARF) — simgeyle birlikte
 const ETIKET = { fontSize: 13, fontWeight: 700, letterSpacing: .6, color: "var(--muted)", display: "flex", alignItems: "center", gap: 7 };
+// v5.5 — Yönetim açılışındaki kartlar (koyu kahve tasarım). Karta basınca o bölüm açılır.
+const YONETIM_KARTLARI = [
+  { id: "ozet",     ad: "Özet",           ik: IconChartBar, aciklama: "Bugünkü ciro ve sipariş sayısı, açık masalar, en çok satanlar, kasadan alınan nakit ve kart toplamı. Müşterinin gördüğü açılış ve teşekkür görselleri de burada." },
+  { id: "personel", ad: "Personel",       ik: IconUsers,    aciklama: "Garson, mutfak ve kasa hesapları açın, geçici şifre verin, masaları garsonlara atayın. Her personel kendi telefonu ve şifresiyle girer." },
+  { id: "menu",     ad: "Menü",           ik: IconBook,     aciklama: "Kategoriler ve ürünler: fiyat, hazırlanma süresi, açıklama ve fotoğraf. Satışı durdurulan ürün müşteriye görünmez." },
+  { id: "qr",       ad: "QR kodları",     ik: IconQrcode,   aciklama: "Masa QR kartlarını tasarlayın, tek tek ya da toplu indirin. Kart rengi, yazısı ve kenarlığı işletmenize göre ayarlanır." },
+  { id: "marka",    ad: "Marka",          ik: IconPalette,  aciklama: "Müşterinin QR ekranında gördüğü renkler ve logo. Hazır temalardan birini seçebilir ya da kendi renklerinizi girebilirsiniz." },
+  { id: "hesap",    ad: "Hesap ve şifre", ik: IconLock,     aciklama: "Kendi giriş şifrenizi değiştirin, lisansınızın bitiş tarihini görün." },
+];
 
 const API = import.meta.env.VITE_API_BASE || "https://garson.testokulu.com/garson-api";
 
@@ -292,10 +302,10 @@ const OS = {
   "teslim":       { kisa: "Teslim edildi",    musteri: "Teslim edildi",                  ikon: "🍽️", rgb: "122,100,72", renk: "var(--muted)" },
   "iptal":        { kisa: "İptal",            musteri: "İptal edildi",                   ikon: "✕",  rgb: "122,100,72", renk: "var(--muted)" },
 };
-// Açık temada (personel paneli) pastel yazı renkleri okunmaz; yazıda aynı tonun koyusu kullanılır.
+// Personel panelinde (koyu kahve) yazı renkleri: koyu tonlar zeminde kaybolur, aynı rengin açık tonu kullanılır.
 // Zemin ve kenar renkleri (rgba ... .14 / .4) olduğu gibi kalır.
-const KOYU = { "232,184,109": "138,90,20", "106,170,224": "31,95,160", "58,170,106": "31,122,71", "224,96,96": "178,52,52", "224,150,60": "163,92,18", "192,64,64": "170,45,45", "58,138,92": "31,110,64", "58,106,154": "36,84,140", "201,145,58": "138,90,20", "122,100,72": "107,86,64" };
-const koyu = rgb => KOYU[String(rgb).replace(/\s/g, "")] || rgb;
+const TON = { "58,138,92": "120,211,160", "58,170,106": "120,211,160", "58,106,154": "147,189,238", "106,170,224": "147,189,238", "192,64,64": "242,146,139", "224,96,96": "242,146,139", "201,145,58": "233,189,125", "232,184,109": "233,189,125", "224,150,60": "240,178,102", "122,100,72": "192,174,149" };
+const ton = rgb => TON[String(rgb).replace(/\s/g, "")] || rgb;
 const osOf = st => OS[st] || OS.yeni;
 const canliOrders = list => (list || []).filter(o => o.status !== "iptal");
 const sumOrders   = list => canliOrders(list).reduce((a, o) => a + (o.toplam || 0), 0);
@@ -2082,7 +2092,7 @@ const StaffManager = ({ tables, onChange }) => {
   const box = { padding: "16px 18px", background: "var(--surf2)", border: "1px solid var(--bord)", borderRadius: 16, marginBottom: 16, boxShadow: "0 1px 2px rgba(70,45,20,.04)" };
   const baslik = { fontFamily: "var(--fh)", fontSize: 19, color: "var(--cream)", marginBottom: 12, display: "flex", alignItems: "center", gap: 9 };
   const bIk = { color: "var(--gsoft)" };
-  const mini = (rgb) => ({ padding: "6px 11px", background: `rgba(${rgb},.12)`, border: `1px solid rgba(${rgb},.4)`, borderRadius: 9, color: `rgb(${koyu(rgb)})`, cursor: "pointer", fontSize: 13.5, fontWeight: 600, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 5 });
+  const mini = (rgb) => ({ padding: "6px 11px", background: `rgba(${rgb},.12)`, border: `1px solid rgba(${rgb},.4)`, borderRadius: 9, color: `rgb(${ton(rgb)})`, cursor: "pointer", fontSize: 13.5, fontWeight: 600, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 5 });
 
   const add = async () => {
     if (busy) return;
@@ -2303,7 +2313,7 @@ const KitchenPanel = ({ staff, onLogout }) => {
     </div>
   );
   const bigBtn = (label, onClick, rgb) => (
-    <button onClick={onClick} style={{ width: "100%", marginTop: 12, padding: "13px", background: `rgba(${rgb},.2)`, border: `1px solid rgba(${rgb},.6)`, borderRadius: 11, color: `rgb(${koyu(rgb)})`, cursor: "pointer", fontFamily: "var(--fh)", fontSize: 17, fontWeight: 600 }}>{label}</button>
+    <button onClick={onClick} style={{ width: "100%", marginTop: 12, padding: "13px", background: `rgba(${rgb},.2)`, border: `1px solid rgba(${rgb},.6)`, borderRadius: 11, color: `rgb(${ton(rgb)})`, cursor: "pointer", fontFamily: "var(--fh)", fontSize: 17, fontWeight: 600 }}>{label}</button>
   );
   const sutun = (baslik, list, renk, bos, render) => (
     <div style={{ minWidth: 0 }}>
@@ -2552,17 +2562,17 @@ const AdminPanel = ({ staff, onLogout }) => {
 
   const inp = { width: "100%", background: "var(--surf)", border: "1px solid var(--bord)", borderRadius: 9, padding: "10px 13px", color: "var(--cream)", fontSize: 15, outline: "none", marginBottom: 8 };
   const box = { padding: "16px 18px", background: "var(--surf2)", border: "1px solid var(--bord)", borderRadius: 16, boxShadow: "0 1px 2px rgba(70,45,20,.04)" };
-  const mini = rgb => ({ padding: "7px 11px", background: `rgba(${rgb},.14)`, border: `1px solid rgba(${rgb},.4)`, borderRadius: 9, color: `rgb(${koyu(rgb)})`, cursor: "pointer", fontSize: 14, fontWeight: 600, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 5 });
+  const mini = rgb => ({ padding: "7px 11px", background: `rgba(${rgb},.14)`, border: `1px solid rgba(${rgb},.4)`, borderRadius: 9, color: `rgb(${ton(rgb)})`, cursor: "pointer", fontSize: 14, fontWeight: 600, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 5 });
   const gold = aktif => ({ padding: "12px", background: aktif ? "linear-gradient(135deg,var(--gold) 0%,#8b5e2a 100%)" : "var(--surf)", border: "none", borderRadius: 10, color: aktif ? "#0b0704" : "var(--muted)", cursor: aktif ? "pointer" : "not-allowed", fontFamily: "var(--fh)", fontSize: 15, fontWeight: 600 });
   const chip = (id, label, n, rgb) => (
     <button key={id} onClick={() => setFiltre(id)} style={{ padding: "10px 12px", textAlign: "left", background: filtre === id ? `rgba(${rgb},.16)` : "var(--surf2)", border: `1px solid ${filtre === id ? `rgba(${rgb},.7)` : "var(--bord)"}`, borderRadius: 12, cursor: "pointer" }}>
       <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 2 }}>{label}</div>
-      <div style={{ fontFamily: "var(--fh)", fontSize: 22, color: `rgb(${koyu(rgb)})` }}>{n}</div>
+      <div style={{ fontFamily: "var(--fh)", fontSize: 22, color: `rgb(${ton(rgb)})` }}>{n}</div>
     </button>
   );
   const durumBadge = v => {
     const [l, rgb] = v.durum === "askida" ? ["⏸ Askıda", "224,96,96"] : v.durum === "lisans_bitti" ? ["⛔ Lisans bitti", "224,96,96"] : yakinda(v) ? ["⚠ Lisans bitiyor", "232,184,109"] : ["● Aktif", "58,170,106"];
-    return <span style={{ fontSize: 13, padding: "3px 10px", borderRadius: 20, fontWeight: 600, background: `rgba(${rgb},.16)`, color: `rgb(${koyu(rgb)})`, whiteSpace: "nowrap" }}>{l}</span>;
+    return <span style={{ fontSize: 13, padding: "3px 10px", borderRadius: 20, fontWeight: 600, background: `rgba(${rgb},.16)`, color: `rgb(${ton(rgb)})`, whiteSpace: "nowrap" }}>{l}</span>;
   };
   const lisansYazi = v => v.lisans_bitis === null ? "Süresiz"
     : v.kalan_gun < 0 ? `${trTarih(v.lisans_bitis)} · ${-v.kalan_gun} gün önce doldu`
@@ -2777,7 +2787,8 @@ const StaffPanel = ({ staff, onLogout }) => {
   const [masaPopup, setMasaPopup] = useState(null); // popup için seçili masa/oturum
   const [mergeMode, setMergeMode]   = useState(false); // masa birleştirme modu
   const [newMasa, setNewMasa] = useState(""); // masa ekleme input
-  const [yTab, setYTab]       = useState("ozet"); // yönetim alt sekme
+  const [yTab, setYTab]       = useState("ana"); // yönetim: "ana" = kart ızgarası, diğerleri bölüm
+  const [ySecili, setYSecili] = useState("ozet"); // ızgarada üzerine gelinen kart (sağ panel açıklaması)
   const [newItem, setNewItem]   = useState({ cat: "", name: "", price: "", desc: "", wait: "" });
   const [newSpec, setNewSpec]   = useState({ name: "", price: "", desc: "" });
   const [logoUrl, setLogoUrl]   = useState(""); // Mekan logosu (sidebar için)
@@ -2899,7 +2910,7 @@ const StaffPanel = ({ staff, onLogout }) => {
   const topItems   = Object.entries(urunSayim).sort((a, b) => b[1] - a[1]).slice(0, 3);
 
   const AB = (label, onClick, col) => (
-    <button onClick={onClick} style={{ background: `rgba(${col},.15)`, border: `1px solid rgba(${col},.4)`, borderRadius: 9, padding: "6px 13px", cursor: "pointer", fontSize: 13.5, color: `rgb(${koyu(col)})`, whiteSpace: "nowrap" }}>{label}</button>
+    <button onClick={onClick} style={{ background: `rgba(${col},.15)`, border: `1px solid rgba(${col},.4)`, borderRadius: 9, padding: "6px 13px", cursor: "pointer", fontSize: 13.5, color: `rgb(${ton(col)})`, whiteSpace: "nowrap" }}>{label}</button>
   );
   const card = (ex = {}) => ({ padding: "13px 15px", background: "var(--surf2)", border: "1px solid var(--bord)", borderRadius: 14, marginBottom: 11, ...ex });
 
@@ -2919,7 +2930,7 @@ const StaffPanel = ({ staff, onLogout }) => {
     return (
       <div key={o.id} style={{ ...card({ border: `1px solid rgba(${osOf(o.status).rgb},${gec ? ".8" : ".45"})`, animation: gec ? "sgHalka 1.8s ease-out infinite" : "none" }) }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-          <div style={{ fontFamily: "var(--fh)", fontSize: 21, color: "var(--gsoft)" }}>Masa {o.masa_no}</div>
+          <div style={{ fontFamily: "var(--fh)", fontSize: 21, color: "var(--gsoft)", whiteSpace: "nowrap", flexShrink: 0 }}>Masa {o.masa_no}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", justifyContent: "flex-end" }}>
             <span style={{ fontSize: 13, color: gec ? "var(--c-red)" : "var(--muted)", fontWeight: gec ? 700 : 400 }}>🕐 {o.created_at?.slice(11, 16)} · {fmtSure(o.bekleme_sn || 0)}</span>
             <OrderBadge status={o.status} />
@@ -2947,7 +2958,7 @@ const StaffPanel = ({ staff, onLogout }) => {
   );
 
   const TabBtn = ({ id, icon, label, badge }) => (
-    <button onClick={() => setTab(id)} style={{ flex: 1, padding: "9px 4px 8px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: tab === id ? 600 : 500, color: tab === id ? "var(--gsoft)" : "var(--muted)", borderBottom: tab === id ? "3px solid var(--gold)" : "3px solid transparent", position: "relative", whiteSpace: "nowrap", display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+    <button onClick={() => { setTab(id); if (id === "yonetim") setYTab("ana"); }} style={{ flex: 1, padding: "9px 4px 8px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: tab === id ? 600 : 500, color: tab === id ? "var(--gsoft)" : "var(--muted)", borderBottom: tab === id ? "3px solid var(--gold)" : "3px solid transparent", position: "relative", whiteSpace: "nowrap", display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
       <Ik i={icon} s={22} />
       {label}
       {badge > 0 && <span style={{ position: "absolute", top: 5, right: "8%", minWidth: 16, height: 16, borderRadius: 8, background: "var(--red)", color: "#fff", fontSize: 12, display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 700, padding: "0 3px" }}>{badge}</span>}
@@ -2959,12 +2970,13 @@ const StaffPanel = ({ staff, onLogout }) => {
     const isActive = isAdmin ? true : tab === id;
     return (
       <button
-        onClick={() => setTab(id)}
+        onClick={() => { setTab(id); if (id === "yonetim") setYTab("ana"); }}
         className={"sg-sidebar-btn" + (isActive ? " active" : "")}
       >
         <Ik i={icon} s={22} />
         <span>{label}</span>
         {badge > 0 && <span className="sg-sidebar-badge">{badge}</span>}
+        <span className="sg-sidebar-thumb"><Ik i={icon} s={18} /></span>
       </button>
     );
   };
@@ -3011,7 +3023,7 @@ const StaffPanel = ({ staff, onLogout }) => {
     bekleyen: { ik: IconReceipt,       title: "Siparişler", sub: qTeyit.length ? `${qTeyit.length} sipariş teyit bekliyor` : qHazir.length ? `${qHazir.length} sipariş teslim edilecek` : "İşlem bekleyen sipariş yok" },
     masalar:  { ik: IconArmchair,      title: "Masa Yönetimi",    sub: `${active.length} aktif · ${tables.length} toplam masa` },
     bildirim: { ik: IconBell,          title: "Bildirimler",       sub: unread ? `${unread} okunmamış` : "Tümü okundu" },
-    yonetim:  { ik: IconSettings,      title: "Yönetim",           sub: { ozet: "Günlük özet ve mekan bilgisi", personel: "Personel hesapları ve masa–garson ataması", menu: "Menü ve kategori yönetimi", qr: "Masa QR kodları", marka: "Tema ve marka ayarları" }[yTab] || "" },
+    yonetim:  { ik: IconSettings,      title: "Yönetim",           sub: { ana: "Özet · Personel · Menü · QR · Marka · Hesap", hesap: "Şifre ve lisans", ozet: "Günlük özet ve mekan bilgisi", personel: "Personel hesapları ve masa–garson ataması", menu: "Menü ve kategori yönetimi", qr: "Masa QR kodları", marka: "Tema ve marka ayarları" }[yTab] || "" },
     venues:   { ik: IconBuildingStore, title: "Mekanlar",          sub: `${venues.length} kayıtlı mekan` },
   };
   const topbarNow = topbarTitles[tab] || { title: "", sub: "" };
@@ -3353,12 +3365,39 @@ const StaffPanel = ({ staff, onLogout }) => {
         {/* ── YÖNETİM (sadece işletmeci) ── */}
         {!loading && tab === "yonetim" && isOwner && (
           <>
-            {/* Alt sekmeler */}
-            <div style={{ display:"flex", gap:3, marginBottom:18, background:"rgba(107,86,64,.08)", border:"1px solid var(--bord)", borderRadius:13, padding:4 }}>
-              {[["ozet","Özet",IconChartBar],["personel","Personel",IconUsers],["menu","Menü",IconBook],["qr","QR",IconQrcode],["marka","Marka",IconPalette]].map(([id,label,ik]) => (
-                <button key={id} onClick={()=>setYTab(id)} style={{ flex:1, minWidth:0, padding:desktopActive?"10px 6px":"8px 2px", background:yTab===id?"var(--surf2)":"transparent", border:"none", borderRadius:10, cursor:"pointer", fontSize:desktopActive?15:13, color:yTab===id?"var(--gsoft)":"var(--muted)", fontWeight:yTab===id?600:500, transition:"all .2s", display:"flex", flexDirection:desktopActive?"row":"column", alignItems:"center", justifyContent:"center", gap:desktopActive?7:3, boxShadow:yTab===id?"0 1px 3px rgba(70,45,20,.12)":"none" }}><Ik i={ik} s={desktopActive?20:21} />{label}</button>
-              ))}
-            </div>
+            {/* v5.5 — Yönetim açılışı: kart ızgarası; bölümdeyken "Yönetim"e dönüş düğmesi */}
+            {yTab === "ana" ? (
+              <div style={{ display: "grid", gridTemplateColumns: desktopActive ? "minmax(0,1fr) 300px" : "minmax(0,1fr)", gap: 18, alignItems: "start" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: desktopActive ? 14 : 10 }}>
+                  {YONETIM_KARTLARI.map(k => (
+                    <button key={k.id} className={"sg-kart" + (ySecili === k.id ? " secili" : "")}
+                      onMouseEnter={() => setYSecili(k.id)} onFocus={() => setYSecili(k.id)} onClick={() => setYTab(k.id)}>
+                      <span className="sg-kart-sahne"><Ik i={k.ik} s={desktopActive ? 48 : 38} st={1.3} /></span>
+                      <span className="sg-kart-alt"><span className="sg-ik-kutu"><Ik i={k.ik} s={16} /></span>{k.ad}<span className="sg-ok"><Ik i={IconChevronRight} s={18} /></span></span>
+                    </button>
+                  ))}
+                </div>
+                {desktopActive && (() => {
+                  const k = YONETIM_KARTLARI.find(x => x.id === ySecili) || YONETIM_KARTLARI[0];
+                  const lisansYazi = !lisans ? "—" : lisans.bitis ? `${lisans.bitis.split("-").reverse().join(".")} tarihine kadar${lisans.kalan_gun !== null ? ` (${lisans.kalan_gun} gün)` : ""}` : "Süresiz";
+                  return (
+                    <div style={{ position: "sticky", top: 120 }}>
+                      <div className="sg-onizleme"><Ik i={k.ik} s={88} st={1.1} /></div>
+                      <div className="sg-aciklama"><div style={{ fontSize: 16, fontWeight: 700, color: "var(--cream)", marginBottom: 6 }}>{k.ad}</div>{k.aciklama}</div>
+                      <div className="sg-aciklama" style={{ marginTop: 12 }}>
+                        <div style={{ fontSize: 16, fontWeight: 700, color: "var(--cream)", marginBottom: 6 }}>Şu an</div>
+                        Lisans: {lisansYazi}<br />Masa: {tables.length} · Açık masa: {active.length}<br />Teyit bekleyen sipariş: {qTeyit.length}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : (
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
+                <button className="sg-geri" onClick={() => setYTab("ana")}><Ik i={IconChevronLeft} s={18} />Yönetim</button>
+                <span style={{ fontFamily: "var(--fh)", fontSize: 22, color: "var(--cream)" }}>{(YONETIM_KARTLARI.find(x => x.id === yTab) || {}).ad}</span>
+              </div>
+            )}
 
             {/* ── ÖZET ── */}
             {yTab === "ozet" && <>
@@ -3391,11 +3430,6 @@ const StaffPanel = ({ staff, onLogout }) => {
                       ))}
                     </div>
                   )}
-                  {/* Şifre değiştir */}
-                  <div style={{...card({border:"1px solid var(--gdim)"})}}>
-                    <div style={{fontFamily:"var(--fh)",fontSize:18,color:"var(--cream)",marginBottom:10,display:"flex",alignItems:"center",gap:8}}><Ik i={IconLock} s={20} style={{color:"var(--gsoft)"}} />Şifre Değiştir</div>
-                    <ChangePassInline />
-                  </div>
                 </div>
                 <div>
                   {/* Mekan bilgisi */}
@@ -3418,6 +3452,22 @@ const StaffPanel = ({ staff, onLogout }) => {
 
             {yTab === "marka" && (
               <TemaEditor venueId={vid} />
+            )}
+
+            {/* ── HESAP VE ŞİFRE ── */}
+            {yTab === "hesap" && (
+              <div className="sg-yonetim-2col">
+                <div style={{...card({ padding: "16px 18px" })}}>
+                  <div style={{fontFamily:"var(--fh)",fontSize:19,color:"var(--cream)",marginBottom:12,display:"flex",alignItems:"center",gap:8}}><Ik i={IconLock} s={21} style={{color:"var(--gsoft)"}} />Şifre Değiştir</div>
+                  <ChangePassInline />
+                </div>
+                <div style={{...card({ padding: "16px 18px" })}}>
+                  <div style={{fontFamily:"var(--fh)",fontSize:19,color:"var(--cream)",marginBottom:10,display:"flex",alignItems:"center",gap:8}}><Ik i={IconKey} s={21} style={{color:"var(--gsoft)"}} />Lisans</div>
+                  <div style={{fontSize:15,color:"var(--muted)",lineHeight:1.6}}>
+                    {!lisans ? "Bilgi alınamadı." : lisans.bitis ? <>Lisansınız <strong style={{color:"var(--cream)"}}>{lisans.bitis.split("-").reverse().join(".")}</strong> tarihine kadar geçerli{lisans.kalan_gun !== null ? ` (${lisans.kalan_gun} gün kaldı)` : ""}. Yenilemek için hizmet sağlayıcınızla görüşün.</> : <>Lisansınız <strong style={{color:"var(--cream)"}}>süresiz</strong>.</>}
+                  </div>
+                </div>
+              </div>
             )}
           </>
         )}
@@ -3781,8 +3831,8 @@ export default function App() {
       {renderScreen()}
       {/* Açılış introsu yalnızca müşteri ekranında; personel paneli beklemeden açılır */}
       {intro && isCustomer && <Intro title={qrInfo?.venue_ad || "Hoş geldiniz"} sub={qrInfo ? `Masa ${qrInfo.masa_no} · Hoş geldiniz` : ""} logo={qrInfo?.logo_url} gorsel={gorselGiris_} ready={!qrLoading} onDone={endIntro} />}
-      {/* Bildirimler (Sonner) — müşteri ekranı koyu, personel paneli açık temada */}
-      <Toaster position="top-center" richColors closeButton theme={isCustomer ? "dark" : "light"} toastOptions={{ duration: 5000, style: { fontFamily: "var(--fb)", fontSize: 15 } }} />
+      {/* Bildirimler (Sonner) — müşteri ekranı da personel paneli de koyu */}
+      <Toaster position="top-center" richColors closeButton theme="dark" toastOptions={{ duration: 5000, style: { fontFamily: "var(--fb)", fontSize: 15 } }} />
     </>
   );
 }
