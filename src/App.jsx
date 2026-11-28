@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { Toaster, toast } from "sonner";
+import { AlertDialog } from "@base-ui/react/alert-dialog";
+import { Dialog } from "@base-ui/react/dialog";
 import {
   IconReceipt, IconArmchair, IconBell, IconSettings, IconBuildingStore, IconDeviceMobile, IconDeviceDesktop,
   IconLogout, IconUser, IconUsers, IconUserPlus, IconShieldCheck, IconBriefcase, IconChefHat, IconCashRegister,
@@ -30,6 +32,80 @@ const API = import.meta.env.VITE_API_BASE || "https://garson.testokulu.com/garso
 // mesajları ile memnuniyet sorusu (chat.php → Claude API), personeldeki "Mekan Hakkında" metni.
 // Murat'ın kararı (16 Kasım 2026): şimdilik kapalı. Kod duruyor; açmak için true yapın.
 const YAPAY_ZEKA = false;
+
+/* ── v5.6 — Onay ve giriş pencereleri (Base UI) ─────────────────────────
+   Tarayıcının gri window.confirm / window.prompt kutuları yerine, panel temasına
+   uyan pencere. Odak pencerede kalır, Esc ve "Vazgeç" kapatır.
+     if (!(await sor({ baslik, metin, vurgu, evet, hayir, tehlike }))) return;
+     const v = await iste({ baslik, metin, yer, varsayilan, evet, dogrula, sayi });  // vazgeçilirse null
+   KutuKatmani App'te bir kez çizilir; yoksa (beklenmedik durum) tarayıcı kutusuna düşer. */
+let _kutuAc = null;
+const sor  = o => new Promise(res => _kutuAc ? _kutuAc({ ...o, tur: "onay", res }) : res(window.confirm([o.baslik, o.vurgu, o.metin].filter(Boolean).join("\n"))));
+const iste = o => new Promise(res => {
+  if (_kutuAc) return _kutuAc({ ...o, tur: "girdi", res });
+  const v = window.prompt([o.baslik, o.metin].filter(Boolean).join("\n"), o.varsayilan || "");
+  res(v === null ? null : v.trim());
+});
+
+const KutuKatmani = () => {
+  const [k, setK]         = useState(null);   // açık (ya da kapanmakta olan) kutu
+  const [acik, setAcik]   = useState(false);
+  const [deger, setDeger] = useState("");
+  const [hata, setHata]   = useState("");
+  const kRef = useRef(null);
+  const girdiRef = useRef(null);
+
+  const bitir = sonuc => {
+    const x = kRef.current;
+    if (!x || x.bitti) return;
+    x.bitti = true; x.res(sonuc); setAcik(false);
+  };
+  useEffect(() => {
+    _kutuAc = o => {
+      const eski = kRef.current;
+      if (eski && !eski.bitti) { eski.bitti = true; eski.res(eski.tur === "onay" ? false : null); }
+      kRef.current = o; setK(o); setDeger(o.varsayilan || ""); setHata(""); setAcik(true);
+    };
+    return () => { _kutuAc = null; };
+  }, []);
+
+  if (!k) return null;
+  const onayla = () => {
+    if (k.tur !== "girdi") return bitir(true);
+    const v = deger.trim();
+    const h = k.dogrula ? k.dogrula(v) : (v ? "" : "Bir değer girin.");
+    if (h) { setHata(h); girdiRef.current?.focus(); return; }
+    bitir(v);
+  };
+  const K = k.tur === "onay" ? AlertDialog : Dialog;
+  return (
+    <K.Root open={acik}
+      onOpenChange={o => { if (!o) bitir(k.tur === "onay" ? false : null); }}
+      onOpenChangeComplete={o => { if (!o && kRef.current === k) setK(null); }}>
+      <K.Portal>
+        <K.Backdrop className="sg-kutu-arka" />
+        <K.Viewport className="sg-kutu-ortam">
+          <K.Popup className={"sg-kutu" + (k.tehlike ? " tehlike" : "")} initialFocus={k.tur === "girdi" ? girdiRef : undefined}>
+            <K.Title className="sg-kutu-baslik">{k.baslik}</K.Title>
+            {k.vurgu && <div className="sg-kutu-vurgu">{k.vurgu}</div>}
+            {k.metin && <K.Description className="sg-kutu-metin">{k.metin}</K.Description>}
+            {k.tur === "girdi" && <>
+              <input ref={girdiRef} className="sg-kutu-girdi" value={deger} placeholder={k.yer || ""}
+                inputMode={k.sayi ? "numeric" : undefined} autoComplete="off"
+                onChange={e => { setDeger(e.target.value); setHata(""); }}
+                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); onayla(); } }} />
+              {hata && <div className="sg-kutu-hata" role="alert">{hata}</div>}
+            </>}
+            <div className="sg-kutu-dugmeler">
+              <K.Close className="sg-dugme sg-dugme-ikincil">{k.hayir || "Vazgeç"}</K.Close>
+              <button type="button" className={"sg-dugme " + (k.tehlike ? "sg-dugme-tehlike" : "sg-dugme-ana")} onClick={onayla}>{k.evet || "Tamam"}</button>
+            </div>
+          </K.Popup>
+        </K.Viewport>
+      </K.Portal>
+    </K.Root>
+  );
+};
 
 /* ── API ─────────────────────────────────────────────────── */
 // 401 logout flag — paralel request'lerde tek sefer tetiklensin
@@ -974,9 +1050,9 @@ const ImagePicker = ({ value, onChange, uploading, onUpload }) => {
 
         {/* URL ile */}
         <button
-          onClick={() => {
-            const url = window.prompt("Görsel URL'sini girin:");
-            if (url?.trim()) onChange(url.trim());
+          onClick={async () => {
+            const url = await iste({ baslik: "Görsel adresi", metin: "İnternetteki bir görselin adresini yapıştırın.", yer: "https://...", evet: "Ekle", dogrula: v => /^https?:\/\/\S+$/i.test(v) ? "" : "Adres http:// ya da https:// ile başlamalı." });
+            if (url) onChange(url);
           }}
           style={{ flex:1, padding:"10px 8px", background:"var(--surf2)", border:"1px solid var(--bord)", borderRadius:10, color:"var(--muted)", cursor:"pointer", fontSize:14 }}
         >
@@ -1133,7 +1209,7 @@ const MenuManager = ({ venueId, parentMenu, parentFetch }) => {
 
   /* ── ÜRÜN SİL ── */
   const delItem = async (id, name) => {
-    if (!window.confirm(`"${name}" silinsin mi?`)) return;
+    if (!(await sor({ baslik: `"${name}" silinsin mi?`, metin: "Ürün menüden kalıcı olarak kaldırılır.", evet: "Sil", tehlike: true }))) return;
     const r = await apicall("menu_del", { id });
     if (r.ok) { flash("🗑 Silindi"); await load(); }
     else flash("❌ " + (r.error || "Hata"));
@@ -1167,7 +1243,7 @@ const MenuManager = ({ venueId, parentMenu, parentFetch }) => {
   const moveItem = async (id, yon) => { const r = await apicall("menu_move", { id, yon }); if (r.ok) await load(); else flash("❌ " + (r.error || "Hata")); };
   const moveCat  = async (kategori, yon) => { const r = await apicall("cat_move", { kategori, yon }); if (r.ok) await load(); else flash("❌ " + (r.error || "Hata")); };
   const renameCat = async cat => {
-    const yeni = window.prompt(`"${cat}" kategorisinin yeni adı:`, cat);
+    const yeni = await iste({ baslik: "Kategori adını değiştir", metin: `"${cat}" kategorisinin yeni adı`, varsayilan: cat, evet: "Kaydet" });
     if (!yeni || yeni.trim() === cat) return;
     const r = await apicall("cat_rename", { kategori: cat, yeni: yeni.trim() });
     if (r.ok) { flash("✅ Kategori adı değişti"); if (pCat === cat) setPCat(yeni.trim()); await load(); }
@@ -1268,7 +1344,7 @@ const MenuManager = ({ venueId, parentMenu, parentFetch }) => {
                       const msg = n > 0
                         ? `"${cat}" kategorisi ve içindeki ${n} ürün silinecek. Emin misiniz?`
                         : `"${cat}" kategorisi silinsin mi?`;
-                      if(!window.confirm(msg)) return;
+                      if(!(await sor({ baslik: n > 0 ? `"${cat}" kategorisi silinsin mi?` : msg, metin: n > 0 ? `İçindeki ${n} ürün de silinecek.` : "", evet: "Sil", tehlike: true }))) return;
                       const r = await apicall("cat_del", {kategori: cat});
                       if(r.ok){ setCats(p=>p.filter(x=>x!==cat)); setItems(p=>p.filter(i=>i.cat!==cat)); flash("🗑 Kategori silindi"); }
                       else flash("❌ " + (r.error||"Hata"));
@@ -1856,7 +1932,7 @@ const TemaEditor = ({ venueId }) => {
           style={{ flex:1, padding:"8px", background:"rgba(201,145,58,.12)", border:"1px solid rgba(201,145,58,.35)", borderRadius:9, color:"var(--gsoft)", cursor:upLogo?"not-allowed":"pointer", fontSize:13, display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
           {upLogo ? <Spin /> : <><Ik i={IconPhoto} s={18} />Logo Yükle</>}
         </button>
-        <button onClick={()=>{ const u=window.prompt("Logo URL:"); if(u?.trim()) setLogo(u.trim()); }}
+        <button onClick={async ()=>{ const u = await iste({ baslik: "Logo adresi", metin: "İnternetteki logonuzun adresini yapıştırın.", yer: "https://...", evet: "Ekle", dogrula: v => /^https?:\/\/\S+$/i.test(v) ? "" : "Adres http:// ya da https:// ile başlamalı." }); if(u) setLogo(u); }}
           style={{ flex:1, padding:"8px", background:"var(--surf)", border:"1px solid var(--bord)", borderRadius:9, color:"var(--muted)", cursor:"pointer", fontSize:13 }}>
           🔗 URL
         </button>
@@ -1964,7 +2040,7 @@ const MekanBilgiEditor = ({ venueId }) => {
           style={{ flex:1, padding:"8px", background:"rgba(201,145,58,.12)", border:"1px solid rgba(201,145,58,.35)", borderRadius:9, color:"var(--gsoft)", cursor:busy?"not-allowed":"pointer", fontSize:13, display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
           {busy ? <Spin /> : "📁 Yükle (JPG/PNG/GIF)"}
         </button>
-        <button onClick={()=>{ const u=window.prompt("Görsel URL:"); if(u?.trim()) setVal(u.trim()); }}
+        <button onClick={async ()=>{ const u = await iste({ baslik: "Görsel adresi", metin: "İnternetteki görselin adresini yapıştırın.", yer: "https://...", evet: "Ekle", dogrula: v => /^https?:\/\/\S+$/i.test(v) ? "" : "Adres http:// ya da https:// ile başlamalı." }); if(u) setVal(u); }}
           style={{ flex:1, padding:"8px", background:"var(--surf)", border:"1px solid var(--bord)", borderRadius:9, color:"var(--muted)", cursor:"pointer", fontSize:13 }}>
           🔗 URL
         </button>
@@ -2106,13 +2182,13 @@ const StaffManager = ({ tables, onChange }) => {
     setBusy(false);
   };
   const toggle = async p => {
-    if (p.aktif && !window.confirm(`${p.ad} pasifleştirilsin mi? Oturumu kapanır${p.rol === "garson" ? ", masaları boşa çıkar" : ""}.`)) return;
+    if (p.aktif && !(await sor({ baslik: `${p.ad} pasifleştirilsin mi?`, metin: `Oturumu kapanır${p.rol === "garson" ? ", masaları boşa çıkar" : ""}. İstediğiniz zaman yeniden aktifleştirebilirsiniz.`, evet: "Pasifleştir", tehlike: true }))) return;
     const r = await post("panel.php", { action: "staff_toggle", id: p.id, aktif: p.aktif ? 0 : 1 });
     if (r.error) toast.error(r.error);
     load(); onChange && onChange();
   };
   const resetPass = async p => {
-    const yeni = window.prompt(`${p.ad} için yeni geçici şifre (en az 6 karakter):`);
+    const yeni = await iste({ baslik: "Geçici şifre ver", metin: `${p.ad} bu şifreyle girecek ve ilk girişte kendi şifresini belirleyecek.`, yer: "En az 6 karakter", evet: "Şifreyi ver", dogrula: v => v.length >= 6 ? "" : "Şifre en az 6 karakter olmalı." });
     if (!yeni) return;
     const r = await post("panel.php", { action: "staff_pass", id: p.id, sifre: yeni.trim() });
     // Şifre bilgisi kendiliğinden kapanmaz; işletmeci not alıp kapatır
@@ -2864,7 +2940,7 @@ const StaffPanel = ({ staff, onLogout }) => {
     fetchAll();
   };
   const sPay = async (ses, tip, tutar) => {
-    if (!window.confirm(`Masa ${ses.masa_no} — ${tutar}₺ ${tip === "nakit" ? "NAKİT" : "KART"} olarak tahsil edildi mi?\nOnaylayınca masa hesabı kapanır.`)) return false;
+    if (!(await sor({ baslik: `Masa ${ses.masa_no} — ödeme alındı mı?`, vurgu: `${tutar}₺ · ${tip === "nakit" ? "Nakit" : "Kart"}`, metin: "Onaylayınca masanın hesabı kapanır.", evet: "Evet, tahsil edildi" }))) return false;
     const r = await post("session.php", { action: "pay", id: ses.id, odeme_tip: tip });
     if (r.error) { toast.error(r.error); fetchAll(); return false; }
     playBeep(660, .25, 2); fetchAll(); return true;
@@ -2917,10 +2993,10 @@ const StaffPanel = ({ staff, onLogout }) => {
   // Siparişin sıradaki adımı — role göre düğmeler
   const orderBtns = o => (
     <>
-      {o.status === "yeni" && AB("✕ İptal", () => { if (window.confirm(`Masa ${o.masa_no} siparişi iptal edilsin mi?`)) oAct(o.id, "iptal"); }, "192,64,64")}
+      {o.status === "yeni" && AB("✕ İptal", async () => { if (await sor({ baslik: `Masa ${o.masa_no} siparişi iptal edilsin mi?`, metin: "Müşteri ekranında da iptal olarak görünür.", evet: "Siparişi iptal et", hayir: "Vazgeç", tehlike: true })) oAct(o.id, "iptal"); }, "192,64,64")}
       {o.status === "yeni" && AB("✓ Teyit et → Mutfağa gönder", () => oAct(o.id, "mutfakta"), "58,138,92")}
       {o.status === "mutfakta" && canKitchen && AB("👨‍🍳 Mutfak onayı", () => oAct(o.id, "hazırlanıyor"), "201,145,58")}
-      {o.status === "mutfakta" && isOwner && AB("✕ İptal", () => { if (window.confirm(`Masa ${o.masa_no} siparişi iptal edilsin mi?`)) oAct(o.id, "iptal"); }, "192,64,64")}
+      {o.status === "mutfakta" && isOwner && AB("✕ İptal", async () => { if (await sor({ baslik: `Masa ${o.masa_no} siparişi iptal edilsin mi?`, metin: "Müşteri ekranında da iptal olarak görünür.", evet: "Siparişi iptal et", hayir: "Vazgeç", tehlike: true })) oAct(o.id, "iptal"); }, "192,64,64")}
       {o.status === "hazırlanıyor" && canKitchen && AB("✅ Hazır", () => oAct(o.id, "hazır"), "58,138,92")}
       {o.status === "hazır" && AB("🍽 Teslim ettim", () => oAct(o.id, "teslim"), "58,138,92")}
     </>
@@ -3246,7 +3322,7 @@ const StaffPanel = ({ staff, onLogout }) => {
                     {/* Küçük sil butonu — sağ üst köşe */}
                     {isOwner && (
                       <button
-                        onClick={e=>{e.stopPropagation(); if(window.confirm(`Masa ${t.masa_no} silinsin mi?`)) post("panel.php",{action:"table_del",id:t.id}).then(fetchAll);}}
+                        onClick={async e=>{e.stopPropagation(); if(await sor({ baslik: `Masa ${t.masa_no} silinsin mi?`, metin: "Masanın QR kodu da geçersiz olur.", evet: "Masayı sil", tehlike: true })) post("panel.php",{action:"table_del",id:t.id}).then(fetchAll);}}
                         title="Masayı Sil"
                         style={{position:"absolute",top:4,right:4,width:16,height:16,borderRadius:4,background:"rgba(192,64,64,.2)",border:"none",color:"rgba(224,96,96,.6)",cursor:"pointer",fontSize:12,display:"flex",alignItems:"center",justifyContent:"center",lineHeight:1}}
                       >✕</button>
@@ -3539,7 +3615,7 @@ const StaffPanel = ({ staff, onLogout }) => {
                 <div style={{display:"flex",gap:8,marginBottom:8}}>
                   <button onClick={()=>{setGarsonOrder(mSes);setGarsonCart([]);setMasaPopup(null);}} style={{flex:1,padding:"11px",background:"rgba(58,138,92,.15)",border:"1px solid rgba(58,138,92,.4)",borderRadius:11,color:"var(--c-green)",cursor:"pointer",fontFamily:"var(--fh)",fontSize:15,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}><Ik i={IconPlus} s={18} />Sipariş Ekle</button>
                   {mTotal === 0 && (
-                    <button onClick={()=>{ if(mOrds.length===0 || window.confirm(`Masa ${mt.masa_no} kapatılsın mı?${mTeyitsiz ? " Teyit bekleyen siparişler iptal edilir." : ""}`)) { sClose(mSes.id); setMasaPopup(null); } }} style={{flex:1,padding:"11px",background:"rgba(192,64,64,.12)",border:"1px solid rgba(192,64,64,.35)",borderRadius:11,color:"var(--c-red)",cursor:"pointer",fontFamily:"var(--fh)",fontSize:14}}>✕ Masayı Kapat</button>
+                    <button onClick={async ()=>{ if(mOrds.length===0 || await sor({ baslik: `Masa ${mt.masa_no} kapatılsın mı?`, metin: mTeyitsiz ? "Teyit bekleyen siparişler iptal edilir." : "Masanın oturumu kapanır.", evet: "Masayı kapat", tehlike: !!mTeyitsiz })) { sClose(mSes.id); setMasaPopup(null); } }} style={{flex:1,padding:"11px",background:"rgba(192,64,64,.12)",border:"1px solid rgba(192,64,64,.35)",borderRadius:11,color:"var(--c-red)",cursor:"pointer",fontFamily:"var(--fh)",fontSize:14}}>✕ Masayı Kapat</button>
                   )}
                 </div>
                 {/* Ödeme onayı: kasa yetkilisi verir. Kasa hesabı yoksa garson, her durumda işletmeci. */}
@@ -3553,13 +3629,13 @@ const StaffPanel = ({ staff, onLogout }) => {
                   <div style={{fontSize:13.5,color:"var(--muted)",textAlign:"center",marginBottom:8,fontStyle:"italic"}}>Ödemeyi kasa onaylar; onaylanınca masa kapanır.</div>
                 )}
                 {isOwner && mOrds.length > 0 && (
-                  <button onClick={()=>{
-                    const hedef = window.prompt(`Masa ${mt.masa_no} siparişlerini hangi masaya taşıyalım? (Masa numarası girin)`);
+                  <button onClick={async ()=>{
+                    const hedef = await iste({ baslik: `Masa ${mt.masa_no} — masa birleştir`, metin: "Siparişler hangi masaya taşınsın?", yer: "Masa numarası", sayi: true, evet: "Devam", dogrula: v => /^\d+$/.test(v) ? "" : "Bir masa numarası girin." });
                     if (!hedef) return;
                     const hedefMasa = parseInt(hedef);
                     const hedefSes = sessions.find(x=>x.durum==="aktif"&&parseInt(x.masa_no)===hedefMasa);
                     if (!hedefSes || hedefSes.id === mSes.id) { toast(`Masa ${hedefMasa} aktif değil veya bulunamadı.`); return; }
-                    if (!window.confirm(`Masa ${mt.masa_no} → Masa ${hedefMasa} birleştirilsin mi?`)) return;
+                    if (!(await sor({ baslik: `Masa ${mt.masa_no} → Masa ${hedefMasa}`, metin: `Masa ${mt.masa_no} siparişleri Masa ${hedefMasa} hesabına taşınır ve Masa ${mt.masa_no} kapanır.`, evet: "Birleştir" }))) return;
                     // Siparişleri hedef session'a taşı, sonra boşalan masayı kapat
                     Promise.all(
                       mOrds.map(o =>
@@ -3832,6 +3908,7 @@ export default function App() {
       {/* Açılış introsu yalnızca müşteri ekranında; personel paneli beklemeden açılır */}
       {intro && isCustomer && <Intro title={qrInfo?.venue_ad || "Hoş geldiniz"} sub={qrInfo ? `Masa ${qrInfo.masa_no} · Hoş geldiniz` : ""} logo={qrInfo?.logo_url} gorsel={gorselGiris_} ready={!qrLoading} onDone={endIntro} />}
       {/* Bildirimler (Sonner) — müşteri ekranı da personel paneli de koyu */}
+      <KutuKatmani />
       <Toaster position="top-center" richColors closeButton theme="dark" toastOptions={{ duration: 5000, style: { fontFamily: "var(--fb)", fontSize: 15 } }} />
     </>
   );
