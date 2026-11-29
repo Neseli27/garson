@@ -149,7 +149,7 @@ export default class SekerHokeyi {
     this.cv.height = Math.round(H * dpr);
 
     const k = Math.min(W, H * 0.56);
-    this.fR = kis(k * 0.16, 40, 74);   // fincanın dış yarıçapı
+    this.fR = kis(k * 0.144, 36, 67);  // fincanın dış yarıçapı (29 Kasım: Murat'ın isteğiyle %10 küçük — gol çok kolaydı)
     this.rc = this.fR * 0.84;          // kahvenin yarıçapı: şeker buraya girerse sayı
     this.pR = kis(k * 0.06, 18, 30);   // tabak
     this.sR = kis(k * 0.035, 9, 16);   // şeker (çarpışma yarıçapı)
@@ -446,20 +446,41 @@ export default class SekerHokeyi {
     this.sonSes[tur] = simdi;
     const g = Math.min(1, guc);
     try {
-      const ton = (f1, f2, sure, siddet, tip = "sine", gecikme = 0) => {
+      // ton: f1 → f2 frekansa "sure" içinde kayar; ses "sonum" içinde söner (verilmezse sure).
+      // sonum > sure ise ses kayarken güçlü kalır (yarıya iner), sonra söner — yoksa kayan kısım duyulmaz.
+      const ton = (f1, f2, sure, siddet, tip = "sine", gecikme = 0, sonum = sure) => {
         const o = a.createOscillator(), kazanc = a.createGain(), t = simdi + gecikme;
         o.type = tip;
         o.frequency.setValueAtTime(f1, t);
         if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t + sure);
         kazanc.gain.setValueAtTime(0.0001, t);
-        kazanc.gain.exponentialRampToValueAtTime(siddet, t + 0.006);
-        kazanc.gain.exponentialRampToValueAtTime(0.0001, t + sure);
+        kazanc.gain.exponentialRampToValueAtTime(siddet, t + 0.005);
+        if (sonum > sure) kazanc.gain.exponentialRampToValueAtTime(siddet * 0.55, t + sure);
+        kazanc.gain.exponentialRampToValueAtTime(0.0001, t + sonum);
         o.connect(kazanc); kazanc.connect(a.destination);
-        o.start(t); o.stop(t + sure + 0.02);
+        o.start(t); o.stop(t + Math.max(sure, sonum) + 0.02);
+      };
+      // gurultu: kısa, boğuk hışırtı (şekerin sıvıya çarpması)
+      const gurultu = (sure, siddet, frekans, gecikme = 0) => {
+        const t = simdi + gecikme, n = Math.ceil(a.sampleRate * sure);
+        const b = a.createBuffer(1, n, a.sampleRate), v = b.getChannelData(0);
+        for (let i = 0; i < n; i++) v[i] = Math.random() * 2 - 1;
+        const k = a.createBufferSource(), f = a.createBiquadFilter(), kazanc = a.createGain();
+        k.buffer = b; f.type = "lowpass"; f.frequency.value = frekans;
+        kazanc.gain.setValueAtTime(siddet, t);
+        kazanc.gain.exponentialRampToValueAtTime(0.0001, t + sure);
+        k.connect(f); f.connect(kazanc); kazanc.connect(a.destination);
+        k.start(t); k.stop(t + sure + 0.01);
       };
       if (tur === "vurus") ton(760, 380, 0.07, 0.05 + 0.17 * g, "triangle");
       else if (tur === "duvar") ton(320, 220, 0.05, 0.03 + 0.07 * g);
-      else if (tur === "plop") { ton(560, 140, 0.2, 0.28); ton(1100, 600, 0.06, 0.1, "sine", 0.09); }
+      else if (tur === "plop") {
+        // Sıvıya düşen cisim: kısa boğuk çarpma, ardından perdesi YUKARI kayan "blop" (içeri hapsolan hava kabarcığı)
+        // ve küçük bir damla sesi. Perdenin yükselmesi sesi "plop" yapan şeydir; inen perde "piyu" gibi duyulur.
+        gurultu(0.03, 0.1, 900);
+        ton(240, 760, 0.06, 0.42, "sine", 0.004, 0.16);
+        ton(650, 1350, 0.035, 0.1, "sine", 0.095, 0.07);
+      }
       else if (tur === "hazir") ton(520, 520, 0.09, 0.1);
       else if (tur === "sayac") ton(660, 660, 0.1, 0.12);
       else if (tur === "basla") ton(990, 990, 0.18, 0.14);
