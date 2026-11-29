@@ -1,29 +1,42 @@
-// Şeker Hokeyi — aynı masadaki iki kişi için tek telefonda karşılıklı oyun. Sanal Garson v5.9
+// Şeker Hokeyi — aynı masadaki iki kişi için tek telefonda karşılıklı oyun. Sanal Garson v6.0 (kaşıklı sürüm)
 // Telefon masanın ortasında yatar. Alt yarı mavi oyuncunun (0), üst yarı kırmızı oyuncunun (1).
-// Herkes kendi tabağını parmağıyla sürükler; kesme şekeri karşıdaki fincana sokan sayı alır. 5 olan kazanır.
+// Parmak kaşığın sapının ucunu tutar; şekere oval kısımla vurulur. Kaşık hızlı çekilince savrulur.
+// Şeker karşıdaki fincana düşerse o fincanın önündeki 5 parçalı yayın bir parçası dolar (sayı yok).
+// Fincanın sahibi kendi fincanına dokunup kaşığı sağa sola sürükleyerek şekeri eritir; 5 gidiş gelişte bir şeker erir
+// ve yaydaki parça eski rengine döner. Kaşık kahvedeyken şekere çarpmaz: kale boş kalır.
+// Fincanında 5 şeker biriken (yayı dolan) kaybeder.
 // Bu dosya yalnızca çizim, fizik ve ses yapar. Yazılar ve düğmeler React tarafında: App.jsx → HokeyOyunu.
 //
 // Kullanım: const oyun = new SekerHokeyi(kap, { onState, ses });  …  oyun.destroy();
 //   kap     : oyunun çizileceği öğe (boyutu CSS verir, tuval onu kaplar)
-//   onState : durum değişince çağrılır → { faz, onceki, skor, hazir, sayac, kazanan, yatay, metinH, metinUst }
-//             Skor tuvale, her oyuncunun kendi sol alt köşesine masanın üstüne çizilir (şeker üstünden geçer).
-//             metinH: orta çizgiyle başlangıç halkası arasındaki boşluk (px) — React başlık yazısını buraya sığdırır
+//   onState : durum değişince çağrılır → { faz, onceki, seker, hazir, sayac, kazanan, yatay, metinH, metinUst }
+//             seker   : [alttakinin, üsttekinin] fincanındaki şeker sayısı (eriyen şeker bitene dek sayılır)
+//             metinH  : orta çizgiyle başlangıçtaki kaşığın ucu arasındaki boşluk (px) — React başlık yazısını buraya sığdırır
 //             metinUst: yazı orta çizgiden en az bu kadar aşağıda başlar (orta daire ve şeker kapanmasın)
 //   ses     : AudioContext ya da null. iPhone sesi yalnızca bir dokunuşun içinde açar; bağlamı düğmeye basılırken kurun.
 // Fazlar: hazir (iki oyuncunun da kendi yarısına dokunması beklenir) → geri (3-2-1) → oyun ⇄ gol → bitti
 //         durdu: menü düğmesi, sekme değişimi ya da telefon yan döndüğünde. devam() kaldığı yerden sürdürür.
 
-const KAZANMA_SAYISI = 5;
+const SINIR = 5;                                  // fincanında bu kadar şeker biriken kaybeder (yay 5 parça)
+const GIDIS_GELIS = 5;                            // bir şekeri eritmek için kaşığı kahvede kaç kez gidip getirmek gerekir
 const RENK = ["#2f6db5", "#c0392b"];
-const ESNEKLIK = { duvar: 0.86, tabak: 0.9 }; // çarpmadan sonra hızın korunan payı
-const SURTUNME = 0.45;                         // şekerin yavaşlaması (1/sn)
-const SAYAC_ADIM = 0.75;                       // 3-2-1 sayacının her adımı (sn)
-const GOL_SURE = 0.95;                         // şekerin fincana düşme gösterisi (sn)
+const ESNEKLIK = { duvar: 0.86, kasik: 0.9 };     // çarpmadan sonra hızın korunan payı
+const SURTUNME = 0.45;                            // şekerin yavaşlaması (1/sn)
+const SAYAC_ADIM = 0.75;                          // 3-2-1 sayacının her adımı (sn)
+const GOL_SURE = 0.95;                            // şekerin fincana düşme gösterisi (sn)
+const GECIS = 0.15;                               // kaşığın kahveye dalıp çıkma süresi (yalnız görüntü)
+// Savrulma: kaşık, parmağın yana hızına göre geride kalır (yay gibi), durunca öne fırlar
+const SALINIM = { yay: 260, sonum: 14, kazanc: 0.0009, en: 0.75 };
+const TABAN = [0, Math.PI];                       // kaşığın dinlenme yönü: alttaki yukarı, üstteki aşağı bakar
 const OYUN_FAZLARI = ["geri", "oyun", "gol"];
 const TAM = Math.PI * 2;
+// fincandaki şekerlerin yeri (kahvenin görünen yarısında; ölçeklenir) ve duruş açıları
+const KUP = [[-17, -22], [12, -28], [-2, -8], [25, -11], [-29, -6]];
+const KUP_ACI = [0.2, -0.35, 0.6, -0.14, 0.38];
 
 const kis = (v, a, b) => Math.max(a, Math.min(b, v));
 const sus = p => { if (p && typeof p.catch === "function") p.catch(() => {}); };
+const yeniTuval = (w, h) => { const c = document.createElement("canvas"); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
 
 export default class SekerHokeyi {
   constructor(kap, { onState, ses } = {}) {
@@ -39,7 +52,8 @@ export default class SekerHokeyi {
     if (!this.alive) return;
     kap.appendChild(this.cv);
 
-    this.skor = [0, 0];
+    this.dolu = [0, 0];               // her oyuncunun fincanındaki şeker; karıştırdıkça kesirli azalır
+    this.dolT = [-9, -9];             // yaydaki parçanın son dolduğu an (kısa parlama)
     this.hazir = [false, false];
     this.faz = "hazir";
     this.onceki = null;
@@ -47,17 +61,17 @@ export default class SekerHokeyi {
     this.sayT = 0;
     this.kazanan = null;
     this.yatay = false;
-    this.parmak = [null, null];       // her yarıda tabağı tutan parmağın kimliği
-    this.tabak = [0, 1].map(() => ({ x: 0, y: 0, tx: 0, ty: 0, ox: 0, oy: 0, vx: 0, vy: 0 }));
+    this.parmak = [null, null];       // her yarıda kaşığı tutan parmağın kimliği
+    // x, y: sapın ucu (parmağın tuttuğu yer); th: kaşığın yönü; fi, w: savrulma açısı ve hızı
+    this.kasik = [0, 1].map(i => ({
+      x: 0, y: 0, tx: 0, ty: 0, ox: 0, oy: 0, vx: 0, vy: 0, th: TABAN[i], oth: TABAN[i], fi: 0, w: 0,
+      karistir: false, kx: 0, ky: 0, yon: 0, kosu: 0, karT: -9, gecis: null,
+    }));
     this.seker = { x: 0, y: 0, vx: 0, vy: 0, a: 0.2, w: 0, gizli: false };
     this.iz = [];
     this.gol = null;
     this.konfeti = [];
     this.sonSes = {};
-    this.puanT = [-9, -9];            // son sayının zamanı: skor rozeti kısa süre büyür
-    const st = getComputedStyle(kap);  // tuvaldeki yazılar uygulamanın yazı tipleriyle
-    this.yaziAile = st.fontFamily || "serif";
-    this.baslikAile = (st.getPropertyValue("--fh") || "").trim() || "Georgia, serif";
     this.raf = 0;
     this.son = 0;
     this.zaman = 0;
@@ -108,7 +122,8 @@ export default class SekerHokeyi {
 
   yeniden() {
     if (this.olu) return;
-    this.skor = [0, 0];
+    this.dolu = [0, 0];
+    this.dolT = [-9, -9];
     this.hazir = [false, false];
     this.kazanan = null;
     this.faz = "hazir";
@@ -153,27 +168,37 @@ export default class SekerHokeyi {
     this.cv.height = Math.round(H * dpr);
 
     const k = Math.min(W, H * 0.56);
-    this.fR = kis(k * 0.144, 36, 67);  // fincanın dış yarıçapı (29 Kasım: Murat'ın isteğiyle %10 küçük — gol çok kolaydı)
-    this.rc = this.fR * 0.84;          // kahvenin yarıçapı: şeker buraya girerse sayı
-    this.pR = kis(k * 0.066, 19.8, 33); // tabak (29 Kasım: Murat'ın isteğiyle %10 büyük)
+    this.fR = kis(k * 0.144, 36, 67);  // fincanın dış yarıçapı (29 Kasım: %10 küçük — gol çok kolaydı)
+    this.rc = this.fR * 0.84;          // kahvenin yarıçapı: şeker buraya girerse fincana düşer
     this.sR = kis(k * 0.035, 9, 16);   // şeker (çarpışma yarıçapı)
+    // Kaşık (375 × 667'de: boy 86 px, oval kısım 28 × 38 px)
+    const q = kis(k / 373.5, 0.8, 1.35);
+    this.q = q;
+    this.kb = 67 * q;                  // sapın ucundan oval kısmın ortasına
+    this.kw = 14 * q;                  // oval kısmın yarı eni
+    this.kl = 19 * q;                  // oval kısmın yarı boyu
+    this.kTop = this.kb + this.kl;     // kaşığın boyu
+    // çarpışma: [başlangıç, bitiş (sap ucundan uzaklık), kalınlık] — sap ve oval kısım
+    this.kParca = [[0, this.kb - this.kl, 4.5 * q], [this.kb - (this.kl - this.kw), this.kb + (this.kl - this.kw), this.kw]];
     this.x0 = 12; this.x1 = W - 12;
-    // Masa ekranın kenarına kadar uzanır; fincanın dış kısmı ekran kenarında kesilir, kale (kahve) aynı kalır (29 Kasım)
+    // Masa ekranın kenarına kadar uzanır; fincanın dış kısmı ekran kenarında kesilir, kale (kahve) aynı kalır
     this.y0 = 12; this.y1 = H - this.y0;
     this.cx = W / 2; this.mid = H / 2;
     this.yari = this.y1 - this.mid;
     this.kR = Math.max(16, this.sR * 1.8);               // tepsinin köşe yuvarlaklığı
     const alanH = this.y1 - this.y0;
     this.vMax = alanH * 2.3;                              // şekerin en yüksek hızı (px/sn)
-    this.vTabak = alanH * 5;                              // tabağın parmağa yetişme hızı (px/sn)
-    this.evY = Math.min(this.yari * 0.64, this.yari - (this.rc + this.pR * 0.9)); // başlangıçta tabağın orta çizgiye uzaklığı
-    this.halkaR = this.pR + 9;
-    this.metinH = Math.max(0, this.evY - this.halkaR - 10);
+    this.vTabak = alanH * 5;                              // kaşığın parmağa yetişme hızı (px/sn)
+    this.evY = kis(this.yari - this.fR - 22 * q, this.kTop + 4, this.yari); // başlangıçta sap ucunun orta çizgiye uzaklığı
+    this.halkaR = 20 * q;
+    this.metinH = Math.max(0, this.evY - this.kTop - 10);
     this.metinUst = Math.round(this.fR * 0.8 + 8);         // yazı orta daireden (ve şekerden) aşağıda başlar
+    // bir şekeri eritmek: oval kısım kahvede neredeyse uçtan uca 5 kez gidip gelmeli
+    this.erimeYol = GIDIS_GELIS * 2 * (2 * this.rc * 0.7) * 0.85;
 
     if (!ilk && eskiW && eskiH) {
       const sx = W / eskiW, sy = H / eskiH;
-      for (const t of this.tabak) { t.x *= sx; t.y *= sy; t.tx *= sx; t.ty *= sy; t.ox = t.x; t.oy = t.y; }
+      for (const t of this.kasik) { t.x *= sx; t.y *= sy; t.tx *= sx; t.ty *= sy; t.ox = t.x; t.oy = t.y; t.kx *= sx; t.ky *= sy; t.gecis = null; }
       this.seker.x *= sx; this.seker.y *= sy;
       this.iz = [];
     }
@@ -188,35 +213,29 @@ export default class SekerHokeyi {
     if (!ilk) { this._bildir(); this._uyan(); }
   }
 
+  _fincanY(i) { return i === 0 ? this.y1 : this.y0; }
+
   _yerlestir() {
-    this.tabak.forEach((t, i) => {
+    this.kasik.forEach((k, i) => {
       const y = this.mid + (i === 0 ? 1 : -1) * this.evY;
-      t.x = t.tx = t.ox = this.cx;
-      t.y = t.ty = t.oy = y;
-      t.vx = t.vy = 0;
+      Object.assign(k, { x: this.cx, tx: this.cx, ox: this.cx, y, ty: y, oy: y, vx: 0, vy: 0,
+        th: TABAN[i], oth: TABAN[i], fi: 0, w: 0, karistir: false, yon: 0, kosu: 0, karT: -9, gecis: null });
     });
     Object.assign(this.seker, { x: this.cx, y: this.mid, vx: 0, vy: 0, w: 0 });
     this.iz = [];
   }
 
-  // Tabak kendi yarısında kalır ve kendi fincanının üstüne oturamaz (kaleyi tamamen kapatmasın)
+  // Sap ucu kendi yarısında kalır; oval kısım orta çizgiyi geçemesin diye ucu orta çizgiden en az kaşık boyu uzakta
   _sinirla(i, x, y) {
-    const pR = this.pR;
-    x = kis(x, this.x0 + pR, this.x1 - pR);
-    y = i === 0 ? kis(y, this.mid + pR, this.y1 - pR) : kis(y, this.y0 + pR, this.mid - pR);
-    const fy = i === 0 ? this.y1 : this.y0, en = this.rc + pR * 0.3;
-    let dx = x - this.cx, dy = y - fy, d = Math.hypot(dx, dy);
-    if (d < en) {
-      if (d < 0.01) { dx = 0; dy = i === 0 ? -1 : 1; d = 1; }
-      x = kis(this.cx + dx / d * en, this.x0 + pR, this.x1 - pR);
-      y = fy + dy / d * en;
-    }
+    x = kis(x, this.x0 + 4, this.x1 - 4);
+    const ic = this.mid + this.kTop * 0.95, dis = this.H - 6;
+    y = i === 0 ? kis(y, ic, dis) : kis(y, this.H - dis, this.H - ic);
     return [x, y];
   }
 
   _bildir() {
     this.onState({
-      faz: this.faz, onceki: this.onceki, skor: this.skor.slice(), hazir: this.hazir.slice(),
+      faz: this.faz, onceki: this.onceki, seker: this.dolu.map(d => Math.ceil(d - 1e-6)), hazir: this.hazir.slice(),
       sayac: this.sayac, kazanan: this.kazanan, yatay: this.yatay,
       metinH: Math.round(this.metinH), metinUst: this.metinUst,
     });
@@ -243,9 +262,13 @@ export default class SekerHokeyi {
   _canli() {
     if (this.yatay || this.faz === "durdu") return false;
     if (this.faz !== "bitti") return true;
-    // maç bittiyse: konfeti uçarken ya da biri tabağını oynatırken
+    // maç bittiyse: konfeti uçarken, biri kaşığını oynatırken ya da kaşık henüz parmağa yetişmemişken
     return this.konfeti.length > 0 || this.parmak[0] !== null || this.parmak[1] !== null
-      || this.tabak.some(t => Math.abs(t.tx - t.x) + Math.abs(t.ty - t.y) > 0.5);
+      || this.kasik.some((k, i) => {
+        if (k.karistir || k.gecis) return !!k.gecis;
+        const [hx, hy] = this._sinirla(i, k.tx, k.ty);
+        return Math.abs(hx - k.x) + Math.abs(hy - k.y) > 0.5 || Math.abs(k.fi) > 0.01;
+      });
   }
 
   _adim(dt) {
@@ -259,20 +282,36 @@ export default class SekerHokeyi {
       }
     }
 
-    // Tabaklar parmağı izler; hızları sınırlı, parmak sıçrasa da tabak ışınlanmaz
+    // Kaşıklar: parmak kendi fincanının üstündeyse kaşık kahveye dalar (karıştırma), değilse sapın ucu parmağı izler
     const adim = this.vTabak * dt;
-    this.tabak.forEach((t, i) => {
-      t.ox = t.x; t.oy = t.y;
-      const [hx, hy] = this._sinirla(i, t.tx, t.ty);
-      const dx = hx - t.x, dy = hy - t.y, d = Math.hypot(dx, dy);
-      if (d > adim) { t.x += dx / d * adim; t.y += dy / d * adim; } else { t.x = hx; t.y = hy; }
-      t.vx = dt > 0 ? (t.x - t.ox) / dt : 0;
-      t.vy = dt > 0 ? (t.y - t.oy) / dt : 0;
+    this.kasik.forEach((k, i) => {
+      k.ox = k.x; k.oy = k.y; k.oth = k.th;
+      const fy = this._fincanY(i);
+      if (Math.hypot(k.tx - this.cx, k.ty - fy) < this.fR) this._karistir(k, i, fy);
+      else {
+        if (k.karistir) {
+          k.karistir = false;
+          k.gecis = { t: 0, x: k.x, y: k.y, th: k.th };
+          k.fi = 0; k.w = 0; k.th = TABAN[i]; k.oth = k.th;
+        }
+        const [hx, hy] = this._sinirla(i, k.tx, k.ty);
+        const dx = hx - k.x, dy = hy - k.y, d = Math.hypot(dx, dy);
+        if (d > adim) { k.x += dx / d * adim; k.y += dy / d * adim; } else { k.x = hx; k.y = hy; }
+        k.vx = dt > 0 ? (k.x - k.ox) / dt : 0;
+        k.vy = dt > 0 ? (k.y - k.oy) / dt : 0;
+        // savrulma: yana hızlı gidince oval kısım geride kalır, durunca yay gibi öne fırlar
+        const yana = k.vx * (i === 0 ? 1 : -1);
+        const hedef = kis(-yana * SALINIM.kazanc, -SALINIM.en, SALINIM.en);
+        k.w += (-SALINIM.yay * (k.fi - hedef) - SALINIM.sonum * k.w) * dt;
+        k.fi = kis(k.fi + k.w * dt, -1.1, 1.1);
+        k.th = TABAN[i] + k.fi;
+      }
+      if (k.gecis) { k.gecis.t += dt; if (k.gecis.t >= GECIS) k.gecis = null; }
     });
 
     if (this.faz === "oyun") this._sekerAdim(dt);
     else if (this.faz === "gol") { this.gol.t += dt; if (this.gol.t >= GOL_SURE) this._golBitti(); }
-    if (this.faz !== "oyun" && this.faz !== "gol") this.tabak.forEach((t, i) => this._tabakCek(t, i)); // şeker dururken tabak onu itemez
+    if (this.faz !== "oyun" && this.faz !== "gol") this.kasik.forEach((k, i) => this._kasikCek(k, i)); // şeker dururken kaşık onu itemez
 
     if (this.konfeti.length) {
       const f = Math.exp(-2.4 * dt);
@@ -281,19 +320,58 @@ export default class SekerHokeyi {
     }
   }
 
-  // Hızlı şeker tabağın içinden geçmesin diye kare küçük adımlara bölünür
+  // Kaşık kahvede: oval kısım parmağın olduğu yerde (kahvenin içinde kalır), sap fincanın kenarından masaya uzanır.
+  // Oval kısmın sağa sola her hareketi şekeri eritir; yön değiştirince kaşık fincana değer ("çın").
+  _karistir(k, i, fy) {
+    const rmax = this.rc * 0.7;
+    let bx = k.tx - this.cx, by = k.ty - fy;
+    const bd = Math.hypot(bx, by);
+    if (bd > rmax) { bx *= rmax / bd; by *= rmax / bd; }
+    by = i === 0 ? Math.min(by, 4) : Math.max(by, -4); // kahvenin görünen yarısında
+    const kx = this.cx + bx, ky = fy + by;
+    if (!k.karistir) {
+      k.karistir = true;
+      k.gecis = { t: 0, x: k.x, y: k.y, th: k.th };
+      k.kx = kx; k.ky = ky; k.yon = 0; k.kosu = 0;
+    }
+    const dx = kx - k.kx;
+    k.kx = kx; k.ky = ky;
+    k.th = TABAN[i] + Math.PI + 0.45 + (bx / this.rc) * 0.35;
+    k.oth = k.th;
+    k.x = kx - this.kb * Math.sin(k.th);
+    k.y = ky + this.kb * Math.cos(k.th);
+    k.ox = k.x; k.oy = k.y; k.vx = 0; k.vy = 0; k.fi = 0; k.w = 0;
+    if (Math.abs(dx) < 0.3) return;
+    k.karT = this.zaman;
+    const yon = Math.sign(dx);
+    if (yon !== k.yon) {
+      if (k.kosu >= 8 * this.q) this._sesCal("cin");
+      k.yon = yon; k.kosu = 0;
+    }
+    k.kosu += Math.abs(dx);
+    if (this.dolu[i] > 0 && OYUN_FAZLARI.includes(this.faz) && !(this.gol && this.gol.son)) {
+      const once = Math.ceil(this.dolu[i] - 1e-6);
+      this.dolu[i] = Math.max(0, this.dolu[i] - Math.abs(dx) / this.erimeYol);
+      if (Math.ceil(this.dolu[i] - 1e-6) < once) { this._sesCal("eridi"); this._bildir(); }
+    }
+  }
+
+  // Hızlı şeker kaşığın içinden geçmesin diye kare küçük adımlara bölünür
   _sekerAdim(dt) {
     const s = this.seker;
     let yol = Math.hypot(s.vx, s.vy) * dt;
-    for (const t of this.tabak) yol = Math.max(yol, Math.hypot(t.x - t.ox, t.y - t.oy));
-    const n = Math.min(14, Math.max(1, Math.ceil(yol / (this.sR * 0.5))));
+    for (const k of this.kasik) yol = Math.max(yol, Math.hypot(k.x - k.ox, k.y - k.oy) + Math.abs(k.th - k.oth) * this.kTop);
+    const n = Math.min(16, Math.max(1, Math.ceil(yol / (this.sR * 0.5))));
     const h = dt / n, sur = Math.exp(-SURTUNME * h), don = Math.exp(-1.6 * h);
-    for (let k = 1; k <= n; k++) {
+    for (let a = 1; a <= n; a++) {
       s.x += s.vx * h; s.y += s.vy * h;
       s.vx *= sur; s.vy *= sur;
       s.a += s.w * h; s.w *= don;
-      const f = k / n;
-      this.tabak.forEach((t, i) => this._carp(s, t.ox + (t.x - t.ox) * f, t.oy + (t.y - t.oy) * f, t.vx, t.vy, i));
+      const f = a / n;
+      this.kasik.forEach((k, i) => {
+        if (k.karistir) return; // kaşık kahvede: şekere çarpmaz, kale boş
+        this._kasikCarp(s, k, i, k.ox + (k.x - k.ox) * f, k.oy + (k.y - k.oy) * f, k.oth + (k.th - k.oth) * f);
+      });
       if (this._kaleMi()) return;
       this._duvar(s);
     }
@@ -301,24 +379,50 @@ export default class SekerHokeyi {
     if (v < 4) { s.vx = 0; s.vy = 0; }
     if (v > this.vMax * 0.45) this.iz.push({ x: s.x, y: s.y, a: s.a }); else if (this.iz.length) this.iz.shift();
     if (this.iz.length > 4) this.iz.shift();
-    this.tabak.forEach((t, i) => this._tabakCek(t, i));
+    this.kasik.forEach((k, i) => this._kasikCek(k, i));
   }
 
-  _carp(s, px, py, pvx, pvy, i) {
-    const dx = s.x - px, dy = s.y - py, en = this.sR + this.pR, d2 = dx * dx + dy * dy;
-    if (d2 >= en * en) return;
-    const d = Math.sqrt(d2);
-    const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : (i === 0 ? -1 : 1);
-    s.x = px + nx * en; s.y = py + ny * en;
-    const rvx = s.vx - pvx, rvy = s.vy - pvy, vn = rvx * nx + rvy * ny;
-    if (vn < 0) {
-      s.vx -= (1 + ESNEKLIK.tabak) * vn * nx;
-      s.vy -= (1 + ESNEKLIK.tabak) * vn * ny;
-      s.w += (rvy * nx - rvx * ny) / this.sR * 0.12;
-      this._sesCal("vurus", -vn / this.vMax);
+  // Şeker ile kaşığın bir parçası (sap ya da oval kısım: kalın bir çizgi) çarpışır.
+  // Kaşık dönerken uçtaki nokta daha hızlı gider: değdiği noktanın hızı = sapın hızı + dönüş × uzaklık
+  _kasikCarp(s, k, i, px, py, th) {
+    const dx = Math.sin(th), dy = -Math.cos(th);
+    for (const [s1, s2, r] of this.kParca) {
+      const ax = px + dx * s1, ay = py + dy * s1;
+      const t = kis((s.x - ax) * dx + (s.y - ay) * dy, 0, s2 - s1);
+      const qx = ax + dx * t, qy = ay + dy * t, uz = s1 + t;
+      let nx = s.x - qx, ny = s.y - qy;
+      const d = Math.hypot(nx, ny), en = this.sR + r;
+      if (d >= en) continue;
+      if (d > 1e-6) { nx /= d; ny /= d; } else { nx = Math.cos(th); ny = Math.sin(th); }
+      s.x = qx + nx * en; s.y = qy + ny * en;
+      const cvx = k.vx + uz * k.w * Math.cos(th), cvy = k.vy + uz * k.w * Math.sin(th);
+      const rvx = s.vx - cvx, rvy = s.vy - cvy, vn = rvx * nx + rvy * ny;
+      if (vn < 0) {
+        s.vx -= (1 + ESNEKLIK.kasik) * vn * nx;
+        s.vy -= (1 + ESNEKLIK.kasik) * vn * ny;
+        s.w += (rvy * nx - rvx * ny) / this.sR * 0.12;
+        this._sesCal("vurus", -vn / this.vMax);
+      }
     }
     const v = Math.hypot(s.vx, s.vy);
     if (v > this.vMax) { s.vx *= this.vMax / v; s.vy *= this.vMax / v; }
+  }
+
+  // Şeker duvara sıkışıp kaşığın altında kalırsa kaşık geri çekilir
+  _kasikCek(k, i) {
+    const s = this.seker;
+    if (s.gizli || k.karistir) return;
+    const dx = Math.sin(k.th), dy = -Math.cos(k.th);
+    for (const [s1, s2, r] of this.kParca) {
+      const ax = k.x + dx * s1, ay = k.y + dy * s1;
+      const t = kis((s.x - ax) * dx + (s.y - ay) * dy, 0, s2 - s1);
+      const qx = ax + dx * t, qy = ay + dy * t;
+      let nx = s.x - qx, ny = s.y - qy;
+      const d = Math.hypot(nx, ny), en = this.sR + r;
+      if (d >= en) continue;
+      if (d > 1e-6) { nx /= d; ny /= d; } else { nx = 0; ny = i === 0 ? -1 : 1; }
+      [k.x, k.y] = this._sinirla(i, k.x - nx * (en - d), k.y - ny * (en - d));
+    }
   }
 
   _duvar(s) {
@@ -343,29 +447,20 @@ export default class SekerHokeyi {
     if (vur > 0) this._sesCal("duvar", vur / this.vMax);
   }
 
-  // Şeker duvara sıkışırsa tabak geri çekilir (şeker tabağın altına girmesin)
-  _tabakCek(t, i) {
-    const s = this.seker;
-    if (s.gizli) return;
-    const dx = t.x - s.x, dy = t.y - s.y, en = this.sR + this.pR, d = Math.hypot(dx, dy);
-    if (d >= en) return;
-    const nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : (i === 0 ? 1 : -1);
-    [t.x, t.y] = this._sinirla(i, s.x + nx * en, s.y + ny * en);
-  }
-
   _kaleMi() {
     const s = this.seker, esik = this.rc - this.sR * 0.2;
-    if (Math.hypot(s.x - this.cx, s.y - this.y0) < esik) { this._golOldu(0, this.y0); return true; } // üstteki fincan: mavinin sayısı
-    if (Math.hypot(s.x - this.cx, s.y - this.y1) < esik) { this._golOldu(1, this.y1); return true; } // alttaki fincan: kırmızının sayısı
+    if (Math.hypot(s.x - this.cx, s.y - this.y0) < esik) { this._golOldu(0, this.y0); return true; } // üstteki fincana: kırmızının fincanı doldu
+    if (Math.hypot(s.x - this.cx, s.y - this.y1) < esik) { this._golOldu(1, this.y1); return true; } // alttaki fincana: mavinin fincanı doldu
     return false;
   }
 
   _golOldu(atan, fy) {
-    const s = this.seker;
-    this.gol = { t: 0, atan, x: s.x, y: s.y, fx: this.cx, fy, a: s.a };
+    const s = this.seker, sahip = 1 - atan;
+    this.gol = { t: 0, atan, sahip, x: s.x, y: s.y, fx: this.cx, fy, a: s.a, son: false };
     this.faz = "gol";
-    this.skor[atan]++;
-    this.puanT[atan] = this.zaman;
+    this.dolu[sahip] = Math.min(SINIR, this.dolu[sahip] + 1);
+    this.dolT[sahip] = this.zaman;
+    if (this.dolu[sahip] >= SINIR - 1e-6) this.gol.son = true; // yay doldu: bu şeker maçı bitirir
     s.vx = 0; s.vy = 0; s.w = 0;
     this.iz = [];
     this._sesCal("plop");
@@ -374,18 +469,17 @@ export default class SekerHokeyi {
   }
 
   _golBitti() {
-    const atan = this.gol.atan;
+    const { atan, sahip, son } = this.gol;
     this.gol = null;
-    if (this.skor[atan] >= KAZANMA_SAYISI) {
+    if (son) {
       this.faz = "bitti";
       this.kazanan = atan;
       this.seker.gizli = true;
       this._konfetiSac(atan);
       this._sesCal("zafer");
     } else {
-      // sayı yiyen oyuncu şekeri kendi yarısında alır
-      const yiyen = 1 - atan;
-      Object.assign(this.seker, { x: this.cx, y: this.mid + (yiyen === 0 ? 1 : -1) * this.yari * 0.32, vx: 0, vy: 0, w: 0 });
+      // fincanına şeker düşen, yeni şekeri kendi yarısında alır
+      Object.assign(this.seker, { x: this.cx, y: this.mid + (sahip === 0 ? 1 : -1) * this.yari * 0.32, vx: 0, vy: 0, w: 0 });
       this.faz = "oyun";
     }
     this._bildir();
@@ -402,7 +496,7 @@ export default class SekerHokeyi {
     }
   }
 
-  /* ── Dokunuş: her yarıda bir parmak; parmak karşı yarıya kaysa da tabak kendi yarısında kalır ── */
+  /* ── Dokunuş: her yarıda bir parmak; parmak karşı yarıya kaysa da kaşık kendi yarısında kalır ── */
   _yer(e) {
     const r = this.cv.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
@@ -415,7 +509,7 @@ export default class SekerHokeyi {
     if (this.parmak[i] !== null) return;
     this.parmak[i] = e.pointerId;
     try { this.cv.setPointerCapture(e.pointerId); } catch (err) { /* eski tarayıcı */ }
-    this.tabak[i].tx = x; this.tabak[i].ty = y;
+    this.kasik[i].tx = x; this.kasik[i].ty = y;
     if (this.ses && this.ses.state === "suspended") sus(this.ses.resume());
     if (this.faz === "hazir" && !this.hazir[i]) {
       this.hazir[i] = true;
@@ -432,7 +526,7 @@ export default class SekerHokeyi {
     const i = this.parmak.indexOf(e.pointerId);
     if (i < 0) return;
     const [x, y] = this._yer(e);
-    this.tabak[i].tx = x; this.tabak[i].ty = y;
+    this.kasik[i].tx = x; this.kasik[i].ty = y;
     this._uyan();
   }
 
@@ -441,12 +535,12 @@ export default class SekerHokeyi {
     if (i >= 0) this.parmak[i] = null;
   }
 
-  /* ── Ses: kısa, alçak sesli tıkırtılar (kafede kimseyi rahatsız etmesin) ── */
+  /* ── Ses: kısa, alçak sesli (kafede kimseyi rahatsız etmesin) ── */
   _sesCal(tur, guc = 1) {
     const a = this.ses;
     if (!a || a.state === "closed") return;
     const simdi = a.currentTime;
-    if (tur === "vurus" || tur === "duvar") {
+    if (tur === "vurus" || tur === "duvar" || tur === "cin") {
       if (guc < 0.04 || simdi - (this.sonSes[tur] || 0) < 0.06) return;
     }
     this.sonSes[tur] = simdi;
@@ -478,8 +572,13 @@ export default class SekerHokeyi {
         k.connect(f); f.connect(kazanc); kazanc.connect(a.destination);
         k.start(t); k.stop(t + sure + 0.01);
       };
-      if (tur === "vurus") ton(760, 380, 0.07, 0.05 + 0.17 * g, "triangle");
+      // vurus: metal kaşık şekere değer — ince, kısa "tık"
+      if (tur === "vurus") { ton(2300, 2200, 0.05, 0.05 + 0.12 * g); ton(3450, 3300, 0.035, 0.025 + 0.06 * g, "sine", 0.002); }
       else if (tur === "duvar") ton(320, 220, 0.05, 0.03 + 0.07 * g);
+      // cin: karıştırırken kaşık fincanın kenarına değer (çay bardağı sesi)
+      else if (tur === "cin") { ton(2950, 2900, 0.11, 0.07); ton(4400, 4350, 0.07, 0.03, "sine", 0.003); }
+      // eridi: şeker bitti — yumuşak, yükselen iki kabarcık
+      else if (tur === "eridi") { ton(420, 900, 0.07, 0.09, "sine", 0, 0.12); ton(700, 1300, 0.05, 0.05, "sine", 0.07, 0.08); }
       else if (tur === "plop") {
         // Sıvıya düşen cisim: kısa boğuk çarpma, ardından perdesi YUKARI kayan "blop" (içeri hapsolan hava kabarcığı)
         // ve küçük bir damla sesi. Perdenin yükselmesi sesi "plop" yapan şeydir; inen perde "piyu" gibi duyulur.
@@ -543,14 +642,12 @@ export default class SekerHokeyi {
     g.strokeStyle = "rgba(246,232,212,.45)";
     g.beginPath(); g.arc(cx, mid, fR * 0.8, 0, TAM); g.stroke();
 
+    // fincanın önündeki alan (üstündeki 5 parçalı yay her karede çizilir: _gostergeCiz)
     const yay = fR * 1.6;
-    g.setLineDash([8, 7]);
     [[y0, 0, Math.PI], [y1, Math.PI, TAM]].forEach(([y, b, s]) => {
       g.beginPath(); g.arc(cx, y, yay, b, s);
       g.fillStyle = "rgba(74,46,26,.16)"; g.fill();
-      g.strokeStyle = "rgba(246,232,212,.5)"; g.stroke();
     });
-    g.setLineDash([]);
 
     this._fincan(g, cx, y0, true);
     this._fincan(g, cx, y1, false);
@@ -582,37 +679,58 @@ export default class SekerHokeyi {
     g.restore();
   }
 
-  // Tabaklar ve şeker de bir kez çizilir; her karede yalnızca kopyalanır
+  // Kaşık ve şeker bir kez çizilir; her karede yalnızca kopyalanır.
+  // Kaşık resmi yukarı bakar; sapın ucu (parmağın tuttuğu yer) resmin içinde (ox, oy) noktasındadır.
+  _kasikSekli(g, renk, golge) {
+    const { q, kb, kw, kl } = this;
+    const sap = () => {
+      g.beginPath();
+      g.moveTo(-5.2 * q, 3 * q);
+      g.bezierCurveTo(-5.8 * q, -8 * q, -4.4 * q, -16 * q, -3.3 * q, -22 * q);
+      g.lineTo(3.3 * q, -22 * q);
+      g.bezierCurveTo(4.4 * q, -16 * q, 5.8 * q, -8 * q, 5.2 * q, 3 * q);
+      g.bezierCurveTo(3 * q, 7 * q, -3 * q, 7 * q, -5.2 * q, 3 * q);
+      g.closePath();
+    };
+    const boyun = () => {
+      g.beginPath();
+      g.moveTo(-3.3 * q, -21 * q); g.lineTo(-2 * q, -(kb - kl * 0.9)); g.lineTo(2 * q, -(kb - kl * 0.9)); g.lineTo(3.3 * q, -21 * q);
+      g.closePath();
+    };
+    const kase = () => { g.beginPath(); g.ellipse(0, -kb, kw, kl, 0, 0, TAM); };
+    if (golge) { g.fillStyle = "#000"; sap(); g.fill(); boyun(); g.fill(); kase(); g.fill(); return; }
+    const celik = g.createLinearGradient(-3.3 * q, 0, 3.3 * q, 0);
+    celik.addColorStop(0, "#8a949c"); celik.addColorStop(0.45, "#eef1f4"); celik.addColorStop(1, "#a3acb4");
+    boyun(); g.fillStyle = celik; g.fill();
+    const dis = g.createRadialGradient(-kw * 0.3, -kb - kl * 0.35, 0, 0, -kb, kl * 1.15);
+    dis.addColorStop(0, "#f7f9fb"); dis.addColorStop(0.6, "#c9d0d6"); dis.addColorStop(1, "#8f99a2");
+    kase(); g.fillStyle = dis; g.fill(); g.strokeStyle = "#88929b"; g.lineWidth = 0.8; g.stroke();
+    const ic = g.createRadialGradient(kw * 0.25, -kb + kl * 0.3, 0, 0, -kb, kl);
+    ic.addColorStop(0, "#eef1f4"); ic.addColorStop(0.65, "#aab3bb"); ic.addColorStop(1, "#7e8890");
+    g.beginPath(); g.ellipse(0, -kb + 1.5 * q, kw * 0.74, kl * 0.78, 0, 0, TAM); g.fillStyle = ic; g.fill();
+    g.beginPath(); g.ellipse(-kw * 0.3, -kb - kl * 0.3, 2.2 * q, 5 * q, 0, 0, TAM); g.fillStyle = "rgba(255,255,255,.75)"; g.fill();
+    sap(); g.fillStyle = renk; g.fill();
+    g.beginPath(); g.moveTo(-2.6 * q, 0); g.bezierCurveTo(-3 * q, -8 * q, -2.4 * q, -14 * q, -1.8 * q, -19 * q);
+    g.strokeStyle = "rgba(255,255,255,.45)"; g.lineWidth = 1.4 * q; g.lineCap = "round"; g.stroke();
+  }
+
   _resimHazirla() {
-    const { dpr, pR, sR } = this;
-    this.tabakR = RENK.map(renk => {
-      const s = (pR + 10) * 2, c = document.createElement("canvas");
-      c.width = c.height = Math.ceil(s * dpr);
-      const g = c.getContext("2d");
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.translate(s / 2, s / 2);
-      const p = g.createRadialGradient(-pR * 0.3, -pR * 0.35, 0, 0, 0, pR * 1.2);
-      p.addColorStop(0, "#ffffff"); p.addColorStop(1, "#e7e1d8");
-      g.shadowColor = "rgba(42,29,22,.4)"; g.shadowBlur = 7 * dpr; g.shadowOffsetY = 3 * dpr;
-      g.fillStyle = p; g.beginPath(); g.arc(0, 0, pR, 0, TAM); g.fill();
-      g.shadowColor = "transparent";
-      g.strokeStyle = "#cfc6b9"; g.lineWidth = 1.5; g.stroke();
-      g.strokeStyle = renk; g.lineWidth = pR * 0.15;
-      g.beginPath(); g.arc(0, 0, pR * 0.82, 0, TAM); g.stroke();
-      g.fillStyle = "#f6f2ec"; g.strokeStyle = "#d6cec2"; g.lineWidth = 1.2;
-      g.beginPath(); g.arc(0, 0, pR * 0.48, 0, TAM); g.fill(); g.stroke();
-      g.fillStyle = renk;
-      for (let k = 0; k < 8; k++) {
-        const a = k * Math.PI / 4;
-        g.beginPath(); g.arc(Math.cos(a) * pR * 0.65, Math.sin(a) * pR * 0.65, pR * 0.065, 0, TAM); g.fill();
-      }
-      g.beginPath(); g.arc(0, 0, pR * 0.14, 0, TAM); g.fill();
-      return { c, s };
+    const { dpr, sR, q } = this;
+    const pad = 10, w = 2 * (this.kw + pad), h = this.kTop + 7 * q + 2 * pad, ox = w / 2, oy = pad + this.kTop;
+    this.kasikR = RENK.map(renk => {
+      const c = yeniTuval(w * dpr, h * dpr), g = c.getContext("2d");
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.translate(ox, oy);
+      this._kasikSekli(g, renk, false);
+      // gölge ayrı: kaşık dönerken gölgesi hep aşağı düşsün
+      const gc = yeniTuval(w * dpr, h * dpr), gg = gc.getContext("2d");
+      gg.setTransform(dpr, 0, 0, dpr, 0, 0); gg.translate(ox - 1000, oy);
+      gg.shadowColor = "rgba(42,29,22,.4)"; gg.shadowBlur = 5 * dpr; gg.shadowOffsetX = 1000 * dpr;
+      this._kasikSekli(gg, renk, true);
+      return { c, g: gc, w, h, ox, oy };
     });
 
     const a = sR * 1.7, s = Math.ceil(a * 1.45 + 16);
-    const seker = document.createElement("canvas");
-    seker.width = seker.height = Math.ceil(s * dpr);
+    const seker = yeniTuval(s * dpr, s * dpr);
     let g = seker.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.translate(s / 2, s / 2);
@@ -628,8 +746,7 @@ export default class SekerHokeyi {
       g.beginPath(); g.arc(u * a, v * a, Math.max(0.7, a * 0.035), 0, TAM); g.fill();
     });
     // gölge ayrı: şeker dönerken gölgesi hep aşağı düşsün
-    const golge = document.createElement("canvas");
-    golge.width = golge.height = Math.ceil(s * dpr);
+    const golge = yeniTuval(s * dpr, s * dpr);
     g = golge.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.translate(s / 2, s / 2);
@@ -645,25 +762,70 @@ export default class SekerHokeyi {
     c.save(); c.globalAlpha = alfa; c.translate(x, y); c.rotate(aci); c.drawImage(R.c, -s / 2, -s / 2, s, s); c.restore();
   }
 
-  // Her oyuncunun kendi sol alt köşesi: alttaki için ekranın sol altı, üstteki için (180° dönük) sağ üstü
-  _skorCiz(i) {
-    const c = this.ctx, r = 21;
-    const b = 1 + 0.35 * Math.max(0, 1 - (this.zaman - this.puanT[i]) / 0.45);
+  // Kaşığın ekranda çizileceği duruş: kahveye dalıp çıkarken kısa bir geçişle
+  _poz(k) {
+    if (!k.gecis) return { x: k.x, y: k.y, th: k.th };
+    const p = kis(k.gecis.t / GECIS, 0, 1), e = 1 - (1 - p) * (1 - p);
+    let d = k.th - k.gecis.th;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    return { x: k.gecis.x + (k.x - k.gecis.x) * e, y: k.gecis.y + (k.y - k.gecis.y) * e, th: k.gecis.th + d * e };
+  }
+
+  _kasikCiz(k, i) {
+    const c = this.ctx, R = this.kasikR[i], p = this._poz(k);
+    c.save(); c.translate(p.x, p.y + 3 * this.q); c.rotate(p.th); c.drawImage(R.g, -R.ox, -R.oy, R.w, R.h); c.restore();
+    c.save(); c.translate(p.x, p.y); c.rotate(p.th); c.drawImage(R.c, -R.ox, -R.oy, R.w, R.h); c.restore();
+  }
+
+  // Fincanın önündeki 5 parçalı yay: fincana düşen her şeker bir parçayı rakibin rengiyle doldurur,
+  // karıştırdıkça son parça yavaş yavaş eski rengine döner
+  _gostergeCiz(i) {
+    const c = this.ctx, fy = this._fincanY(i), r = this.fR * 1.6, dol = this.dolu[i];
+    const bas = i === 0 ? Math.PI : 0, parca = Math.PI / SINIR, ara = 0.052;
+    const parla = Math.max(0, 1 - (this.zaman - this.dolT[i]) / 0.5), sonParca = Math.ceil(dol - 1e-6) - 1;
+    c.lineCap = "butt";
+    for (let j = 0; j < SINIR; j++) {
+      const a1 = bas + j * parca + ara, a2 = bas + (j + 1) * parca - ara;
+      c.beginPath(); c.arc(this.cx, fy, r, a1, a2);
+      c.strokeStyle = "rgba(42,29,22,.3)"; c.lineWidth = 10; c.stroke();
+      c.strokeStyle = "rgba(246,232,212,.6)"; c.lineWidth = 3; c.stroke();
+      const fr = kis(dol - j, 0, 1);
+      if (fr > 0) {
+        c.beginPath(); c.arc(this.cx, fy, r, a1, a1 + (a2 - a1) * fr);
+        c.strokeStyle = RENK[1 - i]; c.lineWidth = 7 + (j === sonParca ? parla * 5 : 0); c.stroke();
+      }
+    }
+  }
+
+  // Fincandaki şekerler: eriyen (son) şeker küçülür
+  _kupCiz(i) {
+    const dol = this.dolu[i], toplam = Math.ceil(dol - 1e-6);
+    let n = toplam;
+    if (n <= 0) return;
+    if (this.gol && this.gol.sahip === i && this.gol.t < 0.33) n--; // yeni şeker henüz düşüyor
+    const fy = this._fincanY(i), yon = i === 0 ? 1 : -1, q = this.q;
+    for (let j = 0; j < n; j++) {
+      const kesir = j === toplam - 1 ? kis(dol - j, 0, 1) : 1;
+      const x = this.cx + KUP[j][0] * q * yon, y = fy + KUP[j][1] * q * yon;
+      this._sekerCiz(x, y, KUP_ACI[j], 0.62 * (0.35 + 0.65 * kesir), 0.95);
+    }
+  }
+
+  // Kaşık kahvedeyken: kahvenin içinde kalan kısmı kahve rengine bürünür, şekerler üstte yüzer, girdap döner
+  _kahveCiz(k, i) {
+    const c = this.ctx, fy = this._fincanY(i), rc = this.rc;
     c.save();
-    if (i === 1) { c.translate(this.W, this.H); c.rotate(Math.PI); }
-    c.translate(this.x0 + 31, this.y1 - 31);
-    c.save();
-    c.scale(b, b);
-    c.globalAlpha = 0.92; c.fillStyle = RENK[i];
-    c.beginPath(); c.arc(0, 0, r, 0, TAM); c.fill();
-    c.globalAlpha = 1; c.fillStyle = "#fff";
-    c.font = `700 25px ${this.baslikAile}`; c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillText(String(this.skor[i]), 0, 1.5);
-    c.restore();
-    c.font = `700 15px ${this.yaziAile}`; c.textAlign = "left"; c.textBaseline = "middle";
-    c.shadowColor = "rgba(42,29,22,.55)"; c.shadowBlur = 3 * this.dpr;
-    c.fillStyle = "#fbf3e6";
-    c.fillText("Siz", r + 8, 1);
+    c.beginPath(); c.arc(this.cx, fy, rc, 0, TAM); c.clip();
+    c.fillStyle = "rgba(92,53,32,.42)"; c.fillRect(this.cx - rc, fy - rc, rc * 2, rc * 2);
+    const canli = kis(1 - (this.zaman - k.karT) / 0.6, 0, 1);
+    if (canli > 0) {
+      const don = this.zaman * 4 * (k.yon || 1);
+      c.lineWidth = 1.6; c.lineCap = "round";
+      c.strokeStyle = `rgba(232,201,154,${(0.55 * canli).toFixed(3)})`;
+      c.beginPath(); c.arc(this.cx, fy, rc * 0.55, don, don + 1.4); c.stroke();
+      c.strokeStyle = `rgba(232,201,154,${(0.4 * canli).toFixed(3)})`;
+      c.beginPath(); c.arc(this.cx, fy, rc * 0.82, -don + 1, -don + 2.2); c.stroke();
+    }
     c.restore();
   }
 
@@ -672,29 +834,29 @@ export default class SekerHokeyi {
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.drawImage(this.arka, 0, 0, this.W, this.H);
 
-    // skor masanın üstüne işli: şeker ve tabaklar üstünden geçer
-    if (OYUN_FAZLARI.includes(this.faz) || (this.faz === "durdu" && this.onceki !== "hazir")) {
-      this._skorCiz(0); this._skorCiz(1);
-    }
+    for (let i = 0; i < 2; i++) this._gostergeCiz(i);
+    this.kasik.forEach((k, i) => { if (!k.karistir) this._kupCiz(i); });
 
     const baslangic = this.faz === "hazir" || (this.faz === "durdu" && this.onceki === "hazir");
-    this.tabak.forEach((t, i) => {
+    this.kasik.forEach((k, i) => {
+      if (k.karistir) return;
+      const p = this._poz(k);
       if (baslangic) {
         c.beginPath();
         if (this.hazir[i]) {
-          c.arc(t.x, t.y, this.halkaR, 0, TAM);
+          c.arc(p.x, p.y, this.halkaR, 0, TAM);
           c.fillStyle = i ? "rgba(192,57,43,.2)" : "rgba(47,109,181,.22)"; c.fill();
-          c.lineWidth = 5; c.strokeStyle = RENK[i]; c.stroke();
+          c.lineWidth = 4; c.strokeStyle = RENK[i]; c.stroke();
         } else {
-          c.arc(t.x, t.y, this.halkaR + Math.sin(this.zaman * 4) * 2, 0, TAM);
+          c.arc(p.x, p.y, this.halkaR + Math.sin(this.zaman * 4) * 2, 0, TAM);
           c.fillStyle = "rgba(251,243,230,.1)"; c.fill();
-          c.setLineDash([7, 7]); c.lineDashOffset = -this.zaman * 18;
-          c.lineWidth = 4; c.strokeStyle = "rgba(251,243,230,.95)"; c.stroke();
+          c.setLineDash([6, 6]); c.lineDashOffset = -this.zaman * 18;
+          c.lineWidth = 3.5; c.strokeStyle = "rgba(251,243,230,.95)"; c.stroke();
           c.setLineDash([]);
         }
       } else if (this.parmak[i] !== null) {
-        c.beginPath(); c.arc(t.x, t.y, this.pR + 11, 0, TAM);
-        c.fillStyle = i ? "rgba(192,57,43,.18)" : "rgba(47,109,181,.2)"; c.fill();
+        c.beginPath(); c.arc(p.x, p.y, this.halkaR * 0.85, 0, TAM);
+        c.fillStyle = i ? "rgba(192,57,43,.2)" : "rgba(47,109,181,.22)"; c.fill();
       }
     });
 
@@ -714,9 +876,12 @@ export default class SekerHokeyi {
       this._sekerCiz(s.x, s.y, s.a, 1, 1);
     }
 
-    this.tabak.forEach((t, i) => {
-      const T = this.tabakR[i];
-      c.drawImage(T.c, t.x - T.s / 2, t.y - T.s / 2, T.s, T.s);
+    this.kasik.forEach((k, i) => { if (!k.karistir) this._kasikCiz(k, i); });
+    this.kasik.forEach((k, i) => {
+      if (!k.karistir) return;
+      this._kasikCiz(k, i);
+      this._kahveCiz(k, i);
+      this._kupCiz(i);
     });
 
     if (this.konfeti.length) {
