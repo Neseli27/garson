@@ -769,18 +769,9 @@ body { position: relative; }
   text-shadow: 0 2px 8px rgba(42,29,22,.55); animation: sgHokeySayac .6s ease-out;
 }
 @keyframes sgHokeySayac { from { transform: scale(1.6); opacity: 0; } 40% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
-.sg-hokey-serit {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
-}
-.sg-hokey-skor { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: #5e4a3c; }
-.sg-hokey-skor span {
-  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--oyuncu); color: #fff; font-family: var(--fh); font-size: 26px; font-weight: 700;
-  box-shadow: 0 2px 6px rgba(42,29,22,.28); animation: sgHokeyPuan .45s ease-out;
-}
-@keyframes sgHokeyPuan { from { transform: scale(1.4); } to { transform: scale(1); } }
+/* tek durdur düğmesi: orta çizginin sağ ucu (masa kenarından 4 px içeride) */
 .sg-hokey-menu {
+  position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
   width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0;
   background: rgba(42,29,22,.72); color: #fbf3e6; border: 1px solid rgba(251,243,230,.4);
 }

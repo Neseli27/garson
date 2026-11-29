@@ -5,8 +5,8 @@
 //
 // Kullanım: const oyun = new SekerHokeyi(kap, { onState, ses });  …  oyun.destroy();
 //   kap     : oyunun çizileceği öğe (boyutu CSS verir, tuval onu kaplar)
-//   onState : durum değişince çağrılır → { faz, onceki, skor, hazir, sayac, kazanan, yatay, kenar, metinH, metinUst }
-//             kenar : tepsinin ekran kenarına uzaklığı (px) — React skor şeridini buraya koyar
+//   onState : durum değişince çağrılır → { faz, onceki, skor, hazir, sayac, kazanan, yatay, metinH, metinUst }
+//             Skor tuvale, her oyuncunun kendi sol alt köşesine masanın üstüne çizilir (şeker üstünden geçer).
 //             metinH: orta çizgiyle başlangıç halkası arasındaki boşluk (px) — React başlık yazısını buraya sığdırır
 //             metinUst: yazı orta çizgiden en az bu kadar aşağıda başlar (orta daire ve şeker kapanmasın)
 //   ses     : AudioContext ya da null. iPhone sesi yalnızca bir dokunuşun içinde açar; bağlamı düğmeye basılırken kurun.
@@ -54,6 +54,10 @@ export default class SekerHokeyi {
     this.gol = null;
     this.konfeti = [];
     this.sonSes = {};
+    this.puanT = [-9, -9];            // son sayının zamanı: skor rozeti kısa süre büyür
+    const st = getComputedStyle(kap);  // tuvaldeki yazılar uygulamanın yazı tipleriyle
+    this.yaziAile = st.fontFamily || "serif";
+    this.baslikAile = (st.getPropertyValue("--fh") || "").trim() || "Georgia, serif";
     this.raf = 0;
     this.son = 0;
     this.zaman = 0;
@@ -151,10 +155,11 @@ export default class SekerHokeyi {
     const k = Math.min(W, H * 0.56);
     this.fR = kis(k * 0.144, 36, 67);  // fincanın dış yarıçapı (29 Kasım: Murat'ın isteğiyle %10 küçük — gol çok kolaydı)
     this.rc = this.fR * 0.84;          // kahvenin yarıçapı: şeker buraya girerse sayı
-    this.pR = kis(k * 0.06, 18, 30);   // tabak
+    this.pR = kis(k * 0.066, 19.8, 33); // tabak (29 Kasım: Murat'ın isteğiyle %10 büyük)
     this.sR = kis(k * 0.035, 9, 16);   // şeker (çarpışma yarıçapı)
     this.x0 = 12; this.x1 = W - 12;
-    this.y0 = this.fR + 10; this.y1 = H - this.y0;
+    // Masa ekranın kenarına kadar uzanır; fincanın dış kısmı ekran kenarında kesilir, kale (kahve) aynı kalır (29 Kasım)
+    this.y0 = 12; this.y1 = H - this.y0;
     this.cx = W / 2; this.mid = H / 2;
     this.yari = this.y1 - this.mid;
     this.kR = Math.max(16, this.sR * 1.8);               // tepsinin köşe yuvarlaklığı
@@ -213,7 +218,7 @@ export default class SekerHokeyi {
     this.onState({
       faz: this.faz, onceki: this.onceki, skor: this.skor.slice(), hazir: this.hazir.slice(),
       sayac: this.sayac, kazanan: this.kazanan, yatay: this.yatay,
-      kenar: Math.round(this.y0), metinH: Math.round(this.metinH), metinUst: this.metinUst,
+      metinH: Math.round(this.metinH), metinUst: this.metinUst,
     });
   }
 
@@ -360,6 +365,7 @@ export default class SekerHokeyi {
     this.gol = { t: 0, atan, x: s.x, y: s.y, fx: this.cx, fy, a: s.a };
     this.faz = "gol";
     this.skor[atan]++;
+    this.puanT[atan] = this.zaman;
     s.vx = 0; s.vy = 0; s.w = 0;
     this.iz = [];
     this._sesCal("plop");
@@ -639,10 +645,37 @@ export default class SekerHokeyi {
     c.save(); c.globalAlpha = alfa; c.translate(x, y); c.rotate(aci); c.drawImage(R.c, -s / 2, -s / 2, s, s); c.restore();
   }
 
+  // Her oyuncunun kendi sol alt köşesi: alttaki için ekranın sol altı, üstteki için (180° dönük) sağ üstü
+  _skorCiz(i) {
+    const c = this.ctx, r = 21;
+    const b = 1 + 0.35 * Math.max(0, 1 - (this.zaman - this.puanT[i]) / 0.45);
+    c.save();
+    if (i === 1) { c.translate(this.W, this.H); c.rotate(Math.PI); }
+    c.translate(this.x0 + 31, this.y1 - 31);
+    c.save();
+    c.scale(b, b);
+    c.globalAlpha = 0.92; c.fillStyle = RENK[i];
+    c.beginPath(); c.arc(0, 0, r, 0, TAM); c.fill();
+    c.globalAlpha = 1; c.fillStyle = "#fff";
+    c.font = `700 25px ${this.baslikAile}`; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText(String(this.skor[i]), 0, 1.5);
+    c.restore();
+    c.font = `700 15px ${this.yaziAile}`; c.textAlign = "left"; c.textBaseline = "middle";
+    c.shadowColor = "rgba(42,29,22,.55)"; c.shadowBlur = 3 * this.dpr;
+    c.fillStyle = "#fbf3e6";
+    c.fillText("Siz", r + 8, 1);
+    c.restore();
+  }
+
   _ciz() {
     const c = this.ctx;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.drawImage(this.arka, 0, 0, this.W, this.H);
+
+    // skor masanın üstüne işli: şeker ve tabaklar üstünden geçer
+    if (OYUN_FAZLARI.includes(this.faz) || (this.faz === "durdu" && this.onceki !== "hazir")) {
+      this._skorCiz(0); this._skorCiz(1);
+    }
 
     const baslangic = this.faz === "hazir" || (this.faz === "durdu" && this.onceki === "hazir");
     this.tabak.forEach((t, i) => {

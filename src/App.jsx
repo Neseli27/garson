@@ -252,10 +252,9 @@ const hokeyMotoru = () => {
 };
 
 // Bir oyuncunun yarısındaki yazılar ve düğmeler. ben: 0 alttaki (mavi), 1 üstteki (kırmızı)
-const HokeyYari = ({ ben, d, onDurdur, onDevam, onRovans }) => {
+const HokeyYari = ({ ben, d, onDevam, onRovans }) => {
   const rakip = 1 - ben;
   const { faz } = d;
-  const skorVar = faz === "geri" || faz === "oyun" || faz === "gol" || (faz === "durdu" && d.onceki !== "hazir");
   return (
     <div className={"sg-hokey-yari " + (ben ? "sg-hokey-ust" : "sg-hokey-alt")}>
       {faz === "hazir" && (
@@ -268,14 +267,6 @@ const HokeyYari = ({ ben, d, onDurdur, onDevam, onRovans }) => {
         </div>
       )}
       {faz === "geri" && <div className="sg-hokey-sayac" key={d.sayac}>{d.sayac}</div>}
-      <div className="sg-hokey-serit" style={{ height: d.kenar }}>
-        {skorVar ? <div className="sg-hokey-skor"><span key={d.skor[ben]}>{d.skor[ben]}</span>Siz</div> : <div />}
-        {faz !== "durdu" && faz !== "bitti" && (
-          <button type="button" className="sg-hokey-menu" onClick={onDurdur} aria-label="Oyunu durdur">
-            <Ik i={IconPlayerPauseFilled} s={20} />
-          </button>
-        )}
-      </div>
       {faz === "durdu" && (
         <div className="sg-hokey-panel">
           <div className="sg-hokey-panel-baslik">{d.onceki === "hazir" ? "Şeker Hokeyi" : "Oyun durdu"}</div>
@@ -304,7 +295,7 @@ const HokeyIcerik = ({ ses }) => {
   const sahne = useRef(null);
   const motor = useRef(null);
   const [yuk, setYuk] = useState("yukleniyor"); // yukleniyor | hazir | hata
-  const [d, setD] = useState({ faz: "hazir", onceki: null, skor: [0, 0], hazir: [false, false], sayac: 0, kazanan: null, yatay: false, kenar: 0, metinH: 0, metinUst: 0 });
+  const [d, setD] = useState({ faz: "hazir", onceki: null, skor: [0, 0], hazir: [false, false], sayac: 0, kazanan: null, yatay: false, metinH: 0, metinUst: 0 });
 
   useEffect(() => {
     let bitti = false, k = null;
@@ -332,8 +323,17 @@ const HokeyIcerik = ({ ses }) => {
       <div className="sg-hokey-alan">
         <div ref={sahne} className="sg-hokey-sahne" />
         {yuk === "hazir" && !d.yatay && [1, 0].map(ben => (
-          <HokeyYari key={ben} ben={ben} d={d} onDurdur={cagir("durdur")} onDevam={cagir("devam")} onRovans={cagir("yeniden")} />
+          <HokeyYari key={ben} ben={ben} d={d} onDevam={cagir("devam")} onRovans={cagir("yeniden")} />
         ))}
+        {/* tek durdur düğmesi orta çizginin sağ ucunda; skor tuvalde, masanın köşelerinde */}
+        {yuk === "hazir" && !d.yatay && d.faz !== "durdu" && d.faz !== "bitti" && (
+          <button type="button" className="sg-hokey-menu" onClick={cagir("durdur")} aria-label="Oyunu durdur">
+            <Ik i={IconPlayerPauseFilled} s={20} />
+          </button>
+        )}
+        <div className="sg-hokey-gizli" aria-live="polite">
+          {d.faz === "oyun" || d.faz === "gol" ? `Skor: mavi ${d.skor[0]}, kırmızı ${d.skor[1]}` : ""}
+        </div>
       </div>
       {bilgi && (
         <div className="sg-hokey-bilgi">
