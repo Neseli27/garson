@@ -171,11 +171,11 @@ export default class SekerHokeyi {
     this.fR = kis(k * 0.144, 36, 67);  // fincanın dış yarıçapı (29 Kasım: %10 küçük — gol çok kolaydı)
     this.rc = this.fR * 0.84;          // kahvenin yarıçapı: şeker buraya girerse fincana düşer
     this.sR = kis(k * 0.035, 9, 16);   // şeker (çarpışma yarıçapı)
-    // Kaşık (375 × 667'de: boy 86 px, oval kısım 28 × 38 px)
+    // Kaşık (375 × 667'de: boy 99 px, oval kısım 31 × 38 px). 29 Kasım: Murat'ın isteğiyle boy %15 uzun, kepçe %10 geniş
     const q = kis(k / 373.5, 0.8, 1.35);
     this.q = q;
-    this.kb = 67 * q;                  // sapın ucundan oval kısmın ortasına
-    this.kw = 14 * q;                  // oval kısmın yarı eni
+    this.kb = 79.9 * q;                // sapın ucundan oval kısmın ortasına (boy 86 → 98.9)
+    this.kw = 15.4 * q;                // oval kısmın yarı eni (14 → 15.4)
     this.kl = 19 * q;                  // oval kısmın yarı boyu
     this.kTop = this.kb + this.kl;     // kaşığın boyu
     // çarpışma: [başlangıç, bitiş (sap ucundan uzaklık), kalınlık] — sap ve oval kısım
