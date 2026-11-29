@@ -726,3 +726,85 @@ body { position: relative; }
 .sg-kahve-dugmeler .sg-kahve-kapat { background: #2a1d16; color: #f4ead9; border-color: #2a1d16; }
 .sg-kahve-dugmeler button:disabled { opacity: .45; cursor: default; }
 .sg-kahve-dugmeler button:focus-visible, .sg-kahve-cubuk input:focus-visible { outline: 2px solid #6b3f22; outline-offset: 2px; }
+
+/* ══════════════════════════════════════════════════════════
+   v5.9 — ŞEKER HOKEYİ — App.jsx → HokeyDugmesi, HokeyOyunu; çizim ve fizik src/seker-hokeyi.js
+   Telefon masada yatar; .sg-hokey-ust 180° döner, yazıları karşıdaki kişiye dönük olur.
+   Zemin kahve oyunu gibi sabit açık krem. Oyuncu rengi --oyuncu: alt mavi, üst kırmızı.
+══════════════════════════════════════════════════════════ */
+.sg-hokey {
+  position: fixed; inset: 0; z-index: 950; overflow: hidden; outline: none;
+  background: radial-gradient(120% 80% at 50% 40%, #fbf8f3 0%, #f1ebe2 60%, #e6ddd1 100%);
+  color: #fbf3e6; font-family: var(--fb);
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  transition: opacity .22s ease;
+}
+.sg-hokey[data-starting-style], .sg-hokey[data-ending-style] { opacity: 0; }
+.sg-hokey-alan {
+  position: absolute;
+  top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px);
+}
+.sg-hokey-sahne { position: absolute; inset: 0; }
+.sg-hokey-yari { position: absolute; left: 0; right: 0; height: 50%; pointer-events: none; }
+.sg-hokey-alt { top: 50%; --oyuncu: #2f6db5; }
+.sg-hokey-ust { top: 0; transform: rotate(180deg); --oyuncu: #c0392b; }
+.sg-hokey-yari button { pointer-events: auto; }
+.sg-hokey-gizli { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.sg-hokey-giris {
+  position: absolute; left: 16px; right: 16px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding-bottom: 2px;
+  text-align: center; text-shadow: 0 1px 3px rgba(42,29,22,.5);
+}
+.sg-hokey-ad { font-family: var(--fh); font-size: 26px; font-weight: 600; line-height: 1.15; color: #fbf3e6; }
+.sg-hokey-kural { max-width: 300px; font-size: 15px; line-height: 1.35; color: #f6e8d4; }
+.sg-hokey-durum {
+  margin-top: 2px; padding: 5px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; line-height: 1.3;
+  background: #fbf3e6; color: var(--oyuncu); border: 2px solid var(--oyuncu); text-shadow: none;
+}
+.sg-hokey-durum.tamam { background: var(--oyuncu); color: #fff; }
+.sg-hokey-sayac {
+  position: absolute; left: 0; right: 0; top: 14%; text-align: center;
+  font-family: var(--fh); font-size: 76px; font-weight: 700; line-height: 1; color: #fbf3e6;
+  text-shadow: 0 2px 8px rgba(42,29,22,.55); animation: sgHokeySayac .6s ease-out;
+}
+@keyframes sgHokeySayac { from { transform: scale(1.6); opacity: 0; } 40% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
+.sg-hokey-serit {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
+}
+.sg-hokey-skor { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: #5e4a3c; }
+.sg-hokey-skor span {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--oyuncu); color: #fff; font-family: var(--fh); font-size: 26px; font-weight: 700;
+  box-shadow: 0 2px 6px rgba(42,29,22,.28); animation: sgHokeyPuan .45s ease-out;
+}
+@keyframes sgHokeyPuan { from { transform: scale(1.4); } to { transform: scale(1); } }
+.sg-hokey-menu {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0;
+  background: rgba(42,29,22,.72); color: #fbf3e6; border: 1px solid rgba(251,243,230,.4);
+}
+.sg-hokey-panel {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(300px, calc(100% - 40px)); padding: 20px 18px 18px; border-radius: 24px; text-align: center;
+  background: rgba(42,29,22,.93); box-shadow: 0 10px 30px rgba(42,29,22,.35); pointer-events: auto;
+}
+.sg-hokey-panel-baslik { font-family: var(--fh); font-size: 28px; font-weight: 600; line-height: 1.2; color: #fbf3e6; }
+.sg-hokey-panel-skor { margin-top: 4px; font-size: 20px; font-weight: 700; color: #e9bd7d; }
+.sg-hokey-panel-dugmeler { display: flex; gap: 10px; margin-top: 16px; }
+.sg-hokey-panel-dugmeler button {
+  flex: 1; min-height: 48px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  font-family: var(--fb); font-size: 16px; font-weight: 700;
+  background: transparent; color: #fbf3e6; border: 1.5px solid rgba(251,243,230,.65);
+}
+.sg-hokey-panel-dugmeler .birincil { background: #fbf3e6; color: #2a1d16; border-color: #fbf3e6; }
+.sg-hokey-bilgi {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: 24px; text-align: center; background: rgba(251,248,243,.96); color: #2a1d16;
+}
+.sg-hokey-bilgi p { margin: 0; max-width: 320px; font-size: 18px; line-height: 1.45; }
+.sg-hokey-kapat {
+  min-height: 48px; padding: 0 28px; border-radius: 999px; cursor: pointer;
+  font-family: var(--fb); font-size: 16px; font-weight: 700; background: #2a1d16; color: #f4ead9; border: 1px solid #2a1d16;
+}
+.sg-hokey button:focus-visible { outline: 2px solid #e9bd7d; outline-offset: 2px; }

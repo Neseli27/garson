@@ -9,7 +9,7 @@ import {
   IconChartBar, IconBook, IconQrcode, IconPalette, IconInfoCircle, IconKey, IconCalendar, IconNote,
   IconPlayerPause, IconPlayerPlay, IconPencil, IconTrash, IconPlus, IconLock, IconCircleCheck, IconLink,
   IconCash, IconCreditCard, IconTrophy, IconPhoto, IconEye, IconSparkles, IconToolsKitchen2, IconCategory,
-  IconChevronLeft, IconChevronRight, IconCoffee,
+  IconChevronLeft, IconChevronRight, IconCoffee, IconPlayerPauseFilled,
 } from "@tabler/icons-react";
 
 // Personel paneli simgeleri (Tabler, çizgi stil). Renk yazıdan gelir.
@@ -235,6 +235,149 @@ const KahveDugmesi = ({ metin = "Beklerken kahveyle oynayın", style }) => {
         <Ik i={IconCoffee} s={21} /> {metin}
       </button>
       {izin && <KahveOyunu kapat={() => setIzin(null)} izin={izin} />}
+    </>
+  );
+};
+
+/* ══════════════════════════════════════════════════════════
+   v5.9 — ŞEKER HOKEYİ (aynı masadaki iki kişi, tek telefon)
+   Motor src/seker-hokeyi.js (tuval, fizik, ses); yalnızca düğmeye basılınca yüklenir.
+   Telefon masada yatar: alt yarı mavi oyuncunun, üst yarı kırmızı oyuncunun. Üst yarının yazıları 180° döner.
+   Pencere #root içine açılır: sipariş bildirimleri (Sonner) oyunun üstünde görünsün.
+══════════════════════════════════════════════════════════ */
+let _hokeyMotoru = null;
+const hokeyMotoru = () => {
+  if (!_hokeyMotoru) _hokeyMotoru = import("./seker-hokeyi.js").then(m => m.default).catch(e => { _hokeyMotoru = null; throw e; });
+  return _hokeyMotoru;
+};
+
+// Bir oyuncunun yarısındaki yazılar ve düğmeler. ben: 0 alttaki (mavi), 1 üstteki (kırmızı)
+const HokeyYari = ({ ben, d, onDurdur, onDevam, onRovans }) => {
+  const rakip = 1 - ben;
+  const { faz } = d;
+  const skorVar = faz === "geri" || faz === "oyun" || faz === "gol" || (faz === "durdu" && d.onceki !== "hazir");
+  return (
+    <div className={"sg-hokey-yari " + (ben ? "sg-hokey-ust" : "sg-hokey-alt")}>
+      {faz === "hazir" && (
+        <div className="sg-hokey-giris" style={{ top: d.metinUst, height: Math.max(0, d.metinH - d.metinUst) }}>
+          <div className="sg-hokey-ad">Şeker Hokeyi</div>
+          {d.metinH - d.metinUst >= 118 && <div className="sg-hokey-kural">Şekeri karşıdaki fincana sokun. 5 sayı yapan kazanır.</div>}
+          <div className={"sg-hokey-durum" + (d.hazir[ben] ? " tamam" : "")}>
+            {d.hazir[ben] ? "✓ Hazırsınız, rakip bekleniyor" : "Başlamak için tabağa dokunun"}
+          </div>
+        </div>
+      )}
+      {faz === "geri" && <div className="sg-hokey-sayac" key={d.sayac}>{d.sayac}</div>}
+      <div className="sg-hokey-serit" style={{ height: d.kenar }}>
+        {skorVar ? <div className="sg-hokey-skor"><span key={d.skor[ben]}>{d.skor[ben]}</span>Siz</div> : <div />}
+        {faz !== "durdu" && faz !== "bitti" && (
+          <button type="button" className="sg-hokey-menu" onClick={onDurdur} aria-label="Oyunu durdur">
+            <Ik i={IconPlayerPauseFilled} s={20} />
+          </button>
+        )}
+      </div>
+      {faz === "durdu" && (
+        <div className="sg-hokey-panel">
+          <div className="sg-hokey-panel-baslik">{d.onceki === "hazir" ? "Şeker Hokeyi" : "Oyun durdu"}</div>
+          {d.onceki !== "hazir" && <div className="sg-hokey-panel-skor">{d.skor[ben]} – {d.skor[rakip]}</div>}
+          <div className="sg-hokey-panel-dugmeler">
+            <button type="button" className="birincil" onClick={onDevam}>Devam</button>
+            <Dialog.Close>Kapat</Dialog.Close>
+          </div>
+        </div>
+      )}
+      {faz === "bitti" && (
+        <div className="sg-hokey-panel">
+          <div className="sg-hokey-panel-baslik">{d.kazanan === ben ? "Kazandınız!" : "Bu sefer olmadı"}</div>
+          <div className="sg-hokey-panel-skor">{d.skor[ben]} – {d.skor[rakip]}</div>
+          <div className="sg-hokey-panel-dugmeler">
+            <button type="button" className="birincil" onClick={onRovans}>Rövanş</button>
+            <Dialog.Close>Kapat</Dialog.Close>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const HokeyIcerik = ({ ses }) => {
+  const sahne = useRef(null);
+  const motor = useRef(null);
+  const [yuk, setYuk] = useState("yukleniyor"); // yukleniyor | hazir | hata
+  const [d, setD] = useState({ faz: "hazir", onceki: null, skor: [0, 0], hazir: [false, false], sayac: 0, kazanan: null, yatay: false, kenar: 0, metinH: 0, metinUst: 0 });
+
+  useEffect(() => {
+    let bitti = false, k = null;
+    hokeyMotoru().then(Motor => {
+      if (bitti || !sahne.current) return;
+      k = new Motor(sahne.current, { ses, onState: s => { if (!bitti) setD(s); } });
+      if (!k.alive) { k.destroy(); k = null; setYuk("hata"); return; }
+      motor.current = k;
+      setYuk("hazir");
+    }).catch(() => { if (!bitti) setYuk("hata"); });
+    return () => { bitti = true; if (k) k.destroy(); motor.current = null; };
+  }, [ses]);
+
+  const cagir = ad => () => { if (motor.current) motor.current[ad](); };
+  const bilgi = yuk === "yukleniyor" ? "Oyun hazırlanıyor…"
+    : yuk === "hata" ? "Bu cihazda oyun açılamadı. Siparişiniz yine de hazırlanıyor."
+    : d.yatay ? "Oyun için telefonu dik tutun." : null;
+
+  return (
+    <>
+      <Dialog.Title className="sg-hokey-gizli">Şeker Hokeyi</Dialog.Title>
+      <Dialog.Description className="sg-hokey-gizli">
+        İki kişilik oyun. Telefonu masaya koyun; herkes kendi yarısında tabağını parmağıyla sürükler ve şekeri karşıdaki fincana sokmaya çalışır. 5 sayı yapan kazanır.
+      </Dialog.Description>
+      <div className="sg-hokey-alan">
+        <div ref={sahne} className="sg-hokey-sahne" />
+        {yuk === "hazir" && !d.yatay && [1, 0].map(ben => (
+          <HokeyYari key={ben} ben={ben} d={d} onDurdur={cagir("durdur")} onDevam={cagir("devam")} onRovans={cagir("yeniden")} />
+        ))}
+      </div>
+      {bilgi && (
+        <div className="sg-hokey-bilgi">
+          <p>{bilgi}</p>
+          {yuk !== "yukleniyor" && <Dialog.Close className="sg-hokey-kapat">Kapat</Dialog.Close>}
+        </div>
+      )}
+    </>
+  );
+};
+
+const HokeyOyunu = ({ kapat, ses }) => (
+  <Dialog.Root open onOpenChange={o => { if (!o) kapat(); }} modal="trap-focus" disablePointerDismissal>
+    <Dialog.Portal container={document.getElementById("root")}>
+      <Dialog.Popup className="sg-hokey">
+        <HokeyIcerik ses={ses} />
+      </Dialog.Popup>
+    </Dialog.Portal>
+  </Dialog.Root>
+);
+
+// Müşteri ekranlarındaki "İki kişilik oyun: Şeker Hokeyi" düğmesi
+const HokeyDugmesi = ({ style }) => {
+  const [acik, setAcik] = useState(null); // açıkken: { ses: AudioContext | null }
+  useEffect(() => {
+    const a = acik && acik.ses;
+    return () => { try { if (a) a.close().catch(() => {}); } catch (e) { /* eski tarayıcı */ } };
+  }, [acik]);
+  const ac = () => {
+    // iPhone sesi yalnızca bir dokunuşun içinde açar: ses bağlamını burada kur
+    let ses = null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { ses = new AC(); const p = ses.resume && ses.resume(); if (p && p.catch) p.catch(() => {}); }
+    } catch (e) { ses = null; }
+    hokeyMotoru().catch(() => {}); // motoru önden yüklemeye başla
+    setAcik({ ses });
+  };
+  return (
+    <>
+      <button type="button" className="sg-kahve-ac" style={style} onClick={ac}>
+        <Ik i={IconUsers} s={21} /> İki kişilik oyun: Şeker Hokeyi
+      </button>
+      {acik && <HokeyOyunu kapat={() => setAcik(null)} ses={acik.ses} />}
     </>
   );
 };
@@ -564,7 +707,7 @@ const WaitingScreen = ({ venueAd, masaNo, gorsel }) => (
       <div style={{ width:7, height:7, borderRadius:"50%", background:"#6aaae0" }} />
       Garsonunuz geliyor...
     </div>
-    <div style={{ marginTop:26, width:"100%", maxWidth:320 }}><KahveDugmesi /></div>
+    <div style={{ marginTop:26, width:"100%", maxWidth:320, display:"flex", flexDirection:"column", gap:10 }}><KahveDugmesi /><HokeyDugmesi /></div>
   </div>
 );
 
@@ -729,6 +872,7 @@ const HesapView = ({ session, tableOrders, venueId, onCallWaiter }) => {
         </div>
         <button onClick={onCallWaiter} style={{ width: "100%", padding: "13px 18px", marginBottom: 14, background: "rgba(58,106,154,.15)", border: "1px solid rgba(58,106,154,.45)", borderRadius: 14, color: "#6aaae0", cursor: "pointer", fontFamily: "var(--fh)", fontSize: 15 }}>🔔 Garson Çağır</button>
         {grouped.length > 0 && <KahveDugmesi style={{ marginBottom: 14 }} />}
+        {grouped.length > 0 && <HokeyDugmesi style={{ marginBottom: 14 }} />}
 
         {sent && (
           <div style={{ padding: "12px 15px", background: "rgba(58,138,92,.13)", border: "1px solid rgba(58,138,92,.4)", borderRadius: 12, marginBottom: 14, textAlign: "center" }}>
