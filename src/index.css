@@ -684,3 +684,45 @@ body { position: relative; }
 }
 .sg-pencere[data-starting-style], .sg-pencere[data-ending-style] { opacity: 0; transform: scale(.96) translateY(6px); }
 .sg-pencere > div:first-child { max-width: none !important; border-radius: 20px !important; }
+
+/* ══════════════════════════════════════════════════════════
+   v5.8 — KAHVE FİNCANI OYUNU — App.jsx → KahveDugmesi, KahveOyunu
+   Fincanın cam ve kahve renkleri açık zemine göre ayarlı; bu yüzden zemin işletme temasından bağımsız, sabit açık.
+══════════════════════════════════════════════════════════ */
+.sg-kahve-ac {
+  width: 100%; min-height: 50px; padding: 12px 18px; border-radius: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  background: var(--gdim, rgba(201,145,58,.16)); border: 1px solid var(--gold, #c9913a); color: var(--gsoft, #e9bd7d);
+  font-family: var(--fh); font-size: 15px;
+}
+.sg-kahve-ac:focus-visible { outline: 2px solid var(--gsoft, #e9bd7d); outline-offset: 2px; }
+.sg-kahve {
+  position: fixed; inset: 0; z-index: 950; overflow: hidden; outline: none;
+  background: radial-gradient(120% 80% at 50% 40%, #fbf8f3 0%, #f1ebe2 60%, #e6ddd1 100%);
+  color: #2a1d16; touch-action: none; -webkit-user-select: none; user-select: none;
+  transition: opacity .22s ease;
+}
+.sg-kahve[data-starting-style], .sg-kahve[data-ending-style] { opacity: 0; }
+.sg-kahve-sahne { position: absolute; inset: 0; }
+.sg-kahve-ust {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 1; pointer-events: none; text-align: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 26px) 22px 0;
+}
+.sg-kahve-baslik { margin: 0 0 8px; font-family: var(--fh); font-size: 26px; font-weight: 600; color: #2a1d16; }
+.sg-kahve-metin { margin: 0 auto; max-width: 340px; font-size: 17px; line-height: 1.45; color: #5e4a3c; }
+.sg-kahve-alt {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 20px);
+}
+.sg-kahve-cubuk { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: #5e4a3c; text-align: center; }
+.sg-kahve-cubuk input { width: 100%; height: 32px; accent-color: #6b3f22; }
+.sg-kahve-dugmeler { display: flex; gap: 10px; width: 100%; max-width: 400px; }
+.sg-kahve-dugmeler button {
+  flex: 1; min-height: 48px; padding: 0 12px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  font-family: var(--fb); font-size: 16px; font-weight: 600;
+  background: rgba(255,255,255,.85); color: #2a1d16; border: 1px solid rgba(42,29,22,.22);
+}
+.sg-kahve-dugmeler .sg-kahve-kapat { background: #2a1d16; color: #f4ead9; border-color: #2a1d16; }
+.sg-kahve-dugmeler button:disabled { opacity: .45; cursor: default; }
+.sg-kahve-dugmeler button:focus-visible, .sg-kahve-cubuk input:focus-visible { outline: 2px solid #6b3f22; outline-offset: 2px; }

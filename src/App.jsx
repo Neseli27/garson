@@ -9,7 +9,7 @@ import {
   IconChartBar, IconBook, IconQrcode, IconPalette, IconInfoCircle, IconKey, IconCalendar, IconNote,
   IconPlayerPause, IconPlayerPlay, IconPencil, IconTrash, IconPlus, IconLock, IconCircleCheck, IconLink,
   IconCash, IconCreditCard, IconTrophy, IconPhoto, IconEye, IconSparkles, IconToolsKitchen2, IconCategory,
-  IconChevronLeft, IconChevronRight,
+  IconChevronLeft, IconChevronRight, IconCoffee,
 } from "@tabler/icons-react";
 
 // Personel paneli simgeleri (Tabler, çizgi stil). Renk yazıdan gelir.
@@ -136,6 +136,108 @@ const OrtaPencere = ({ kapat, baslik, genislik = 420, children }) => (
     </Dialog.Portal>
   </Dialog.Root>
 );
+
+/* ══════════════════════════════════════════════════════════
+   v5.8 — KAHVE FİNCANI OYUNU (müşteri beklerken)
+   Fincan motoru src/kahve-fincani.js (WebGL sıvı benzetimi); yalnızca düğmeye basılınca yüklenir.
+   Pencere #root içine açılır: sipariş bildirimleri (Sonner) oyunun üstünde görünsün.
+══════════════════════════════════════════════════════════ */
+let _kahveMotoru = null;
+const kahveMotoru = () => {
+  if (!_kahveMotoru) _kahveMotoru = import("./kahve-fincani.js").then(m => m.default).catch(e => { _kahveMotoru = null; throw e; });
+  return _kahveMotoru;
+};
+
+const KahveIcerik = ({ izin }) => {
+  const sahne = useRef(null);
+  const motor = useRef(null);
+  const [durum, setDurum]     = useState("yukleniyor"); // yukleniyor | hazir | hata
+  const [sensor, setSensor]   = useState(false);        // telefonun hareket sensöründen veri geliyor
+  const [elle, setElle]       = useState(false);        // sensör yoksa kaydırma çubuğu
+  const [izinYok, setIzinYok] = useState(false);
+  const [aci, setAci]         = useState(0);
+
+  useEffect(() => {
+    let bitti = false, k = null;
+    const t = setTimeout(() => setElle(true), 1800);
+    if (izin) izin.then(r => { if (!bitti && r !== "granted") { setIzinYok(true); setElle(true); } });
+    kahveMotoru().then(Motor => {
+      if (bitti || !sahne.current) return;
+      k = new Motor(sahne.current, { baseY: 0.66, onState: s => { if (s.mode === "sensor") setSensor(true); } });
+      if (!k.alive) { k.destroy(); k = null; setDurum("hata"); return; }
+      motor.current = k;
+      setDurum("hazir");
+    }).catch(() => { if (!bitti) setDurum("hata"); });
+    return () => { bitti = true; clearTimeout(t); if (k) k.destroy(); motor.current = null; };
+  }, [izin]);
+
+  // Sensör yoksa: çubuk sağa → fincan sağa eğilir (yerçekimi telefon ekseninde döner)
+  const eg = a => {
+    setAci(a);
+    const r = a * Math.PI / 180;
+    if (motor.current) motor.current.setForce(981 * Math.sin(r), -981 * Math.cos(r));
+  };
+  const cubuk = elle && !sensor && durum === "hazir";
+  const metin = durum === "hata" ? "Bu cihazda fincan gösterilemiyor. Siparişiniz yine de hazırlanıyor."
+    : durum === "yukleniyor" ? "Fincan hazırlanıyor…"
+    : cubuk ? (izinYok ? "Hareket izni verilmedi. Alttaki çubuğu kaydırarak fincanı eğebilirsiniz." : "Bu cihazda hareket sensörü yok. Alttaki çubuğu kaydırarak fincanı eğin.")
+    : "Telefonu sağa sola eğin, kahve dökülsün. Dökülen kahveyi parmağınızla silin; fincana dokununca yeniden dolar.";
+
+  return (
+    <>
+      <div ref={sahne} className="sg-kahve-sahne" aria-hidden="true" />
+      <div className="sg-kahve-ust">
+        <Dialog.Title className="sg-kahve-baslik">Beklerken bir kahve</Dialog.Title>
+        <Dialog.Description className="sg-kahve-metin">{metin}</Dialog.Description>
+      </div>
+      <div className="sg-kahve-alt">
+        {cubuk && (
+          <label className="sg-kahve-cubuk">
+            <span>Fincanı eğ</span>
+            <input type="range" min={-70} max={70} step={1} value={aci} onChange={e => eg(+e.target.value)} />
+          </label>
+        )}
+        <div className="sg-kahve-dugmeler">
+          <button type="button" onClick={() => motor.current && motor.current.refill()} disabled={durum !== "hazir"}>Tazele</button>
+          <button type="button" onClick={() => motor.current && motor.current.clean()} disabled={durum !== "hazir"}>Ekranı sil</button>
+          <Dialog.Close className="sg-kahve-kapat">Kapat</Dialog.Close>
+        </div>
+      </div>
+    </>
+  );
+};
+
+const KahveOyunu = ({ kapat, izin }) => (
+  <Dialog.Root open onOpenChange={o => { if (!o) kapat(); }} modal="trap-focus" disablePointerDismissal>
+    <Dialog.Portal container={document.getElementById("root")}>
+      <Dialog.Popup className="sg-kahve">
+        <KahveIcerik izin={izin} />
+      </Dialog.Popup>
+    </Dialog.Portal>
+  </Dialog.Root>
+);
+
+// Müşteri ekranlarındaki "Beklerken kahveyle oynayın" düğmesi
+const KahveDugmesi = ({ metin = "Beklerken kahveyle oynayın", style }) => {
+  const [izin, setIzin] = useState(null); // açıkken: hareket izni sorusunun sonucu (Promise)
+  const ac = () => {
+    // iPhone hareket iznini yalnızca bir dokunuşun içinde sorar: soruyu burada, beklemeden başlat
+    const DM = window.DeviceMotionEvent;
+    const p = DM && typeof DM.requestPermission === "function"
+      ? DM.requestPermission().catch(() => "denied")
+      : Promise.resolve("granted");
+    kahveMotoru().catch(() => {}); // motoru önden yüklemeye başla
+    setIzin(p);
+  };
+  return (
+    <>
+      <button type="button" className="sg-kahve-ac" style={style} onClick={ac}>
+        <Ik i={IconCoffee} s={21} /> {metin}
+      </button>
+      {izin && <KahveOyunu kapat={() => setIzin(null)} izin={izin} />}
+    </>
+  );
+};
 
 /* ── API ─────────────────────────────────────────────────── */
 // 401 logout flag — paralel request'lerde tek sefer tetiklensin
@@ -462,6 +564,7 @@ const WaitingScreen = ({ venueAd, masaNo, gorsel }) => (
       <div style={{ width:7, height:7, borderRadius:"50%", background:"#6aaae0" }} />
       Garsonunuz geliyor...
     </div>
+    <div style={{ marginTop:26, width:"100%", maxWidth:320 }}><KahveDugmesi /></div>
   </div>
 );
 
@@ -625,6 +728,7 @@ const HesapView = ({ session, tableOrders, venueId, onCallWaiter }) => {
           <Badge status={session.durum} />
         </div>
         <button onClick={onCallWaiter} style={{ width: "100%", padding: "13px 18px", marginBottom: 14, background: "rgba(58,106,154,.15)", border: "1px solid rgba(58,106,154,.45)", borderRadius: 14, color: "#6aaae0", cursor: "pointer", fontFamily: "var(--fh)", fontSize: 15 }}>🔔 Garson Çağır</button>
+        {grouped.length > 0 && <KahveDugmesi style={{ marginBottom: 14 }} />}
 
         {sent && (
           <div style={{ padding: "12px 15px", background: "rgba(58,138,92,.13)", border: "1px solid rgba(58,138,92,.4)", borderRadius: 12, marginBottom: 14, textAlign: "center" }}>
@@ -757,6 +861,8 @@ const CustomerChat = ({ session, venueAd }) => {
                      : o.status === "teslim"   ? "Siparişiniz teslim edildi. Afiyet olsun!"
                      : `Siparişiniz iptal edildi: ${ad}`;
           setMsgs(p => [...p, { role: "assistant", content: text, id: Date.now() + Math.random(), time: ts(), auto: true }]);
+          // v5.8: durum ekranda da görünsün (kahve oyunu açıkken bile; bildirimler oyunun üstünde)
+          (o.status === "iptal" ? toast.error : toast.success)(text);
           playBeep(o.status === "iptal" ? 330 : 660, .25, o.status === "iptal" ? 1 : 2);
         }
         // Yapay zekâ kapalıyken: sipariş hazır olunca yalnızca sesli uyarı (durum Siparişim'de görünür)
