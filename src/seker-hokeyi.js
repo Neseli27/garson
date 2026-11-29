@@ -1,10 +1,12 @@
-// Şeker Hokeyi — aynı masadaki iki kişi için tek telefonda karşılıklı oyun. Sanal Garson v6.0 (kaşıklı sürüm)
+// Şeker Hokeyi — aynı masadaki iki kişi için tek telefonda karşılıklı oyun. Sanal Garson v6.1 (kaşıklı sürüm, bekletme kuralı)
 // Telefon masanın ortasında yatar. Alt yarı mavi oyuncunun (0), üst yarı kırmızı oyuncunun (1).
 // Parmak kaşığın sapının ucunu tutar; şekere oval kısımla vurulur. Kaşık hızlı çekilince savrulur.
 // Şeker karşıdaki fincana düşerse o fincanın önündeki 5 parçalı yayın bir parçası dolar (sayı yok).
 // Fincanın sahibi kendi fincanına dokunup kaşığı sağa sola sürükleyerek şekeri eritir; 5 gidiş gelişte bir şeker erir
 // ve yaydaki parça eski rengine döner. Kaşık kahvedeyken şekere çarpmaz: kale boş kalır.
 // Fincanında 5 şeker biriken (yayı dolan) kaybeder.
+// Bekletme kuralı: şeker 10 saniye bir oyuncunun yarısından çıkmazsa (tutulsa da beklese de) rakibin yarısına geçer.
+// Son 3 saniyede şekerin çevresinde o yarının renginde boşalan bir halka ve her saniye kısa bir "tık" var.
 // Bu dosya yalnızca çizim, fizik ve ses yapar. Yazılar ve düğmeler React tarafında: App.jsx → HokeyOyunu.
 //
 // Kullanım: const oyun = new SekerHokeyi(kap, { onState, ses });  …  oyun.destroy();
@@ -25,6 +27,9 @@ const SURTUNME = 0.45;                            // şekerin yavaşlaması (1/s
 const SAYAC_ADIM = 0.75;                          // 3-2-1 sayacının her adımı (sn)
 const GOL_SURE = 0.95;                            // şekerin fincana düşme gösterisi (sn)
 const GECIS = 0.15;                               // kaşığın kahveye dalıp çıkma süresi (yalnız görüntü)
+const BEKLEME = 10;                               // şeker bir oyuncunun yarısında bu kadar saniye kalırsa rakibin yarısına geçer
+const UYARI = 3;                                  // son bu kadar saniyede şekerin çevresinde geri sayım halkası ve "tık"
+const AKTARIM_SURE = 0.6;                         // şekerin rakibe geçme gösterisi (sn)
 // Savrulma: kaşık, parmağın yana hızına göre geride kalır (yay gibi), durunca öne fırlar
 const SALINIM = { yay: 260, sonum: 14, kazanc: 0.0009, en: 0.75 };
 const TABAN = [0, Math.PI];                       // kaşığın dinlenme yönü: alttaki yukarı, üstteki aşağı bakar
@@ -70,6 +75,8 @@ export default class SekerHokeyi {
     this.seker = { x: 0, y: 0, vx: 0, vy: 0, a: 0.2, w: 0, gizli: false };
     this.iz = [];
     this.gol = null;
+    this.bekle = { taraf: -1, t: 0, uyari: 0 }; // şeker hangi yarıda (0 alt, 1 üst, -1 tam ortada) ve kaç saniyedir orada
+    this.aktarim = null;                         // süre dolunca şekerin rakibe geçme gösterisi
     this.konfeti = [];
     this.sonSes = {};
     this.raf = 0;
@@ -131,6 +138,7 @@ export default class SekerHokeyi {
     this.sayac = 0;
     this.gol = null;
     this.konfeti = [];
+    this.aktarim = null;
     this.seker.gizli = false;
     this._yerlestir();
     this._bildir();
@@ -222,6 +230,7 @@ export default class SekerHokeyi {
         th: TABAN[i], oth: TABAN[i], fi: 0, w: 0, karistir: false, yon: 0, kosu: 0, karT: -9, gecis: null });
     });
     Object.assign(this.seker, { x: this.cx, y: this.mid, vx: 0, vy: 0, w: 0 });
+    this.bekle = { taraf: -1, t: 0, uyari: 0 };
     this.iz = [];
   }
 
@@ -309,8 +318,9 @@ export default class SekerHokeyi {
       if (k.gecis) { k.gecis.t += dt; if (k.gecis.t >= GECIS) k.gecis = null; }
     });
 
-    if (this.faz === "oyun") this._sekerAdim(dt);
+    if (this.faz === "oyun") { this._sekerAdim(dt); if (this.faz === "oyun") this._bekleme(dt); }
     else if (this.faz === "gol") { this.gol.t += dt; if (this.gol.t >= GOL_SURE) this._golBitti(); }
+    if (this.aktarim) { this.aktarim.t += dt; if (this.aktarim.t >= AKTARIM_SURE) this.aktarim = null; }
     if (this.faz !== "oyun" && this.faz !== "gol") this.kasik.forEach((k, i) => this._kasikCek(k, i)); // şeker dururken kaşık onu itemez
 
     if (this.konfeti.length) {
@@ -463,6 +473,7 @@ export default class SekerHokeyi {
     if (this.dolu[sahip] >= SINIR - 1e-6) this.gol.son = true; // yay doldu: bu şeker maçı bitirir
     s.vx = 0; s.vy = 0; s.w = 0;
     this.iz = [];
+    this.bekle = { taraf: -1, t: 0, uyari: 0 }; // yeni şeker kimin yarısına konursa onun süresi sıfırdan başlar
     this._sesCal("plop");
     try { if (navigator.vibrate) navigator.vibrate(70); } catch (e) { /* iPhone titreşimi desteklemez */ }
     this._bildir();
@@ -483,6 +494,30 @@ export default class SekerHokeyi {
       this.faz = "oyun";
     }
     this._bildir();
+  }
+
+  // Bekletme kuralı (gerçek hava hokeyindeki gibi): şeker orta çizgiyi geçmeden 10 saniye bir yarıda kalırsa rakibe geçer.
+  // Süre yalnızca şeker orta çizgiyi geçince sıfırlanır; kendi yarında vurmak süreyi durdurmaz.
+  _bekleme(dt) {
+    const s = this.seker, b = this.bekle;
+    const taraf = s.y > this.mid ? 0 : s.y < this.mid ? 1 : -1;
+    if (taraf !== b.taraf) { b.taraf = taraf; b.t = 0; b.uyari = 0; return; }
+    if (taraf < 0) return;
+    b.t += dt;
+    const kalan = BEKLEME - b.t;
+    if (kalan <= 0) { this._aktar(taraf); return; }
+    const n = Math.ceil(kalan);
+    if (n <= UYARI && n !== b.uyari) { b.uyari = n; this._sesCal("uyari"); }
+  }
+
+  // Süre doldu: şeker, gol sonrasındaki gibi rakibin yarısında durgun başlar
+  _aktar(taraf) {
+    const s = this.seker, rakip = 1 - taraf;
+    this.aktarim = { t: 0, x: s.x, y: s.y, a: s.a };
+    Object.assign(s, { x: this.cx, y: this.mid + (rakip === 0 ? 1 : -1) * this.yari * 0.32, vx: 0, vy: 0, w: 0 });
+    this.iz = [];
+    this.bekle = { taraf: rakip, t: 0, uyari: 0 };
+    this._sesCal("aktar");
   }
 
   _konfetiSac(i) {
@@ -586,6 +621,10 @@ export default class SekerHokeyi {
         ton(240, 760, 0.06, 0.42, "sine", 0.004, 0.16);
         ton(650, 1350, 0.035, 0.1, "sine", 0.095, 0.07);
       }
+      // uyari: şekerin rakibe geçmesine 3-2-1 saniye — yumuşak "tık"
+      else if (tur === "uyari") ton(1180, 1180, 0.05, 0.06);
+      // aktar: süre doldu, şeker rakibin yarısına geçti — yükselen kısa ses
+      else if (tur === "aktar") { ton(430, 980, 0.12, 0.08, "sine", 0, 0.18); ton(980, 980, 0.06, 0.04, "sine", 0.12); }
       else if (tur === "hazir") ton(520, 520, 0.09, 0.1);
       else if (tur === "sayac") ton(660, 660, 0.1, 0.12);
       else if (tur === "basla") ton(990, 990, 0.18, 0.14);
@@ -829,6 +868,36 @@ export default class SekerHokeyi {
     c.restore();
   }
 
+  // Bekletme süresi: son 3 saniyede şekerin çevresinde, yarının sahibinin renginde boşalan halka
+  _sureCiz() {
+    const b = this.bekle, kalan = BEKLEME - b.t;
+    if (this.faz !== "oyun" || b.taraf < 0 || kalan >= UYARI) return;
+    const c = this.ctx, s = this.seker, r = this.sR * 1.95;
+    const bas = b.taraf === 0 ? -Math.PI / 2 : Math.PI / 2; // halka oyuncunun kendi gördüğü üst noktadan başlar
+    const atim = 1 + 0.3 * Math.max(0, 1 - (Math.ceil(kalan) - kalan) / 0.25); // her saniyenin başında kısa kalınlaşma
+    c.save();
+    c.beginPath(); c.arc(s.x, s.y, r, 0, TAM);
+    c.fillStyle = "rgba(251,243,230,.2)"; c.fill();
+    c.lineWidth = 6; c.strokeStyle = "rgba(42,29,22,.28)"; c.stroke();
+    c.beginPath(); c.arc(s.x, s.y, r, bas, bas + TAM * kis(kalan / UYARI, 0, 1));
+    c.lineWidth = 4 * atim; c.lineCap = "round"; c.strokeStyle = RENK[b.taraf]; c.stroke();
+    c.restore();
+  }
+
+  // Süre dolunca: şeker eski yerinde söner, yeni yerinde halkalar açılır
+  _aktarimCiz() {
+    const ak = this.aktarim;
+    if (!ak) return;
+    const c = this.ctx, s = this.seker, g = 1 - ak.t / 0.35;
+    if (g > 0) this._sekerCiz(ak.x, ak.y, ak.a, 0.6 + 0.4 * g, 0.55 * g);
+    [0, 0.15].forEach(gec => {
+      const q = (ak.t - gec) / 0.45;
+      if (q <= 0 || q >= 1) return;
+      c.beginPath(); c.arc(s.x, s.y, this.sR * (1.3 + 1.7 * q), 0, TAM);
+      c.lineWidth = 2.5; c.strokeStyle = `rgba(251,243,230,${(0.85 * (1 - q)).toFixed(3)})`; c.stroke();
+    });
+  }
+
   _ciz() {
     const c = this.ctx;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -872,6 +941,8 @@ export default class SekerHokeyi {
       const alfa = gl.t < 0.3 ? 1 : Math.max(0, 1 - (gl.t - 0.3) / 0.35);
       if (alfa > 0) this._sekerCiz(gl.x + (gl.fx - gl.x) * e, gl.y + (gl.fy - gl.y) * e, gl.a + k * 1.2, 1 - 0.45 * e, alfa);
     } else if (!s.gizli) {
+      this._aktarimCiz();
+      this._sureCiz();
       this.iz.forEach((p, k) => this._sekerCiz(p.x, p.y, p.a, 0.75 + k * 0.05, 0.1 + k * 0.07));
       this._sekerCiz(s.x, s.y, s.a, 1, 1);
     }

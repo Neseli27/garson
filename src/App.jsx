@@ -318,7 +318,7 @@ const HokeyIcerik = ({ ses }) => {
     <>
       <Dialog.Title className="sg-hokey-gizli">Şeker Hokeyi</Dialog.Title>
       <Dialog.Description className="sg-hokey-gizli">
-        İki kişilik oyun. Telefonu masaya koyun; herkes kendi yarısında kaşığını sapının ucundan sürükler ve şekeri karşıdaki fincana sokmaya çalışır. Fincanınıza düşen şekeri, fincana dokunup kaşığı sağa sola sürükleyerek eritirsiniz. Fincanında 5 şeker biriken kaybeder.
+        İki kişilik oyun. Telefonu masaya koyun; herkes kendi yarısında kaşığını sapının ucundan sürükler ve şekeri karşıdaki fincana sokmaya çalışır. Fincanınıza düşen şekeri, fincana dokunup kaşığı sağa sola sürükleyerek eritirsiniz. Şeker 10 saniye bir oyuncunun yarısından çıkmazsa rakibin yarısına geçer. Fincanında 5 şeker biriken kaybeder.
       </Dialog.Description>
       <div className="sg-hokey-alan">
         <div ref={sahne} className="sg-hokey-sahne" />
@@ -431,6 +431,13 @@ const post = (path, data) => req(path, { method: "POST", body: JSON.stringify({ 
 
 /* ── HELPERS ─────────────────────────────────────────────── */
 const ts = () => new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+// Özel ada gelen yönelme eki (ses uyumuyla): "CANCAN KAFE" → 'ye, "Yasemin Kafe" → 'ye, "Bulvar" → 'a, "Köşk" → 'e
+const yonelmeEki = ad => {
+  const harf = String(ad || "").toLocaleLowerCase("tr-TR").replace(/[^a-zçğıöşüâîû]/g, "");
+  const sesli = harf.match(/[aeıioöuüâîû]/g);
+  const son = sesli ? sesli[sesli.length - 1] : "e";
+  return "'" + (/[aeıioöuüâîû]$/.test(harf) ? "y" : "") + ("eiöüî".includes(son) ? "e" : "a");
+};
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 const parseOrder = t => {
@@ -694,7 +701,7 @@ const WaitingScreen = ({ venueAd, masaNo, gorsel }) => (
     )}
 
     <div style={{ fontFamily:"var(--fh)", fontSize:22, color:"var(--cream)", marginBottom:8 }}>
-      {venueAd ? `${venueAd}'e Hoş Geldiniz!` : "Hoş Geldiniz!"}
+      {venueAd ? `${venueAd}${yonelmeEki(venueAd)} Hoş Geldiniz!` : "Hoş Geldiniz!"}
     </div>
     <div style={{ fontSize:14, color:"var(--muted)", fontStyle:"italic", lineHeight:1.7, marginBottom:24 }}>
       Garsonumuz sizi onaylayacak.
@@ -728,7 +735,7 @@ const ThankYouScreen = ({ venueAd, gorsel }) => (
     <div style={{ fontFamily:"var(--fh)", fontSize:24, color:"var(--cream)", marginBottom:10 }}>Teşekkürler!</div>
     <div style={{ fontSize:15, color:"var(--muted)", lineHeight:1.8, maxWidth:280 }}>
       Hesabınız kapatıldı.<br />
-      {venueAd && <><span style={{color:"var(--gsoft)"}}>{venueAd}</span>'e tekrar bekleriz.</>}
+      {venueAd && <><span style={{color:"var(--gsoft)"}}>{venueAd}</span>{yonelmeEki(venueAd)} tekrar bekleriz.</>}
     </div>
     <div style={{ marginTop:28, fontSize:13, color:"var(--muted)", fontStyle:"italic", animation:"blink 3s ease-in-out infinite" }}>
       Afiyet olsun 🌟
@@ -952,7 +959,7 @@ const CustomerChat = ({ session, venueAd }) => {
   const [menu, setMenu]           = useState({});
   const [specials, setSpecials]   = useState([]);
   const [tableOrders, setTableOrders] = useState([]);
-  const [msgs, setMsgs]           = useState([{ role: "assistant", content: `${venueAd}'e hoş geldiniz! Masa ${session.masa_no}. Ne arzu edersiniz?`, id: 1, time: ts() }]);
+  const [msgs, setMsgs]           = useState([{ role: "assistant", content: `${venueAd}${yonelmeEki(venueAd)} hoş geldiniz! Masa ${session.masa_no}. Ne arzu edersiniz?`, id: 1, time: ts() }]);
   const [input, setInput]         = useState("");
   const [listening, setListening] = useState(false);
   const [loading, setLoading]     = useState(false);
