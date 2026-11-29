@@ -318,7 +318,7 @@ const HokeyIcerik = ({ ses }) => {
     <>
       <Dialog.Title className="sg-hokey-gizli">Şeker Hokeyi</Dialog.Title>
       <Dialog.Description className="sg-hokey-gizli">
-        İki kişilik oyun. Telefonu masaya koyun; herkes kendi yarısında kaşığını sapının ucundan sürükler ve şekeri karşıdaki fincana sokmaya çalışır. Fincanınıza düşen şekeri, fincana dokunup kaşığı sağa sola sürükleyerek eritirsiniz. Şeker 10 saniye bir oyuncunun yarısından çıkmazsa rakibin yarısına geçer. Fincanında 5 şeker biriken kaybeder.
+        İki kişilik oyun. Telefonu masaya koyun; herkes kendi yarısında kaşığını sapının ucundan sürükler ve şekeri karşıdaki fincana sokmaya çalışır. Fincanınıza düşen şekeri, fincana dokunup kaşığı sağa sola sürükleyerek eritirsiniz. Şeker 10 saniye bir oyuncunun yarısından çıkmazsa rakibin yarısına geçer; şeker sizin yarınızda dururken fincanınızdaki şekeri eritmeye başlarsanız hemen geçer. Fincanında 5 şeker biriken kaybeder.
       </Dialog.Description>
       <div className="sg-hokey-alan">
         <div ref={sahne} className="sg-hokey-sahne" />

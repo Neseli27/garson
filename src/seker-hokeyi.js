@@ -7,6 +7,7 @@
 // Fincanında 5 şeker biriken (yayı dolan) kaybeder.
 // Bekletme kuralı: şeker 10 saniye bir oyuncunun yarısından çıkmazsa (tutulsa da beklese de) rakibin yarısına geçer.
 // Son 3 saniyede şekerin çevresinde o yarının renginde boşalan bir halka ve her saniye kısa bir "tık" var.
+// Şeker kendi yarısında durmuşken (ya da çok yavaşken) fincanındaki şekeri eritmeye giden oyuncu şekeri hemen rakibe verir.
 // Bu dosya yalnızca çizim, fizik ve ses yapar. Yazılar ve düğmeler React tarafında: App.jsx → HokeyOyunu.
 //
 // Kullanım: const oyun = new SekerHokeyi(kap, { onState, ses });  …  oyun.destroy();
@@ -30,6 +31,7 @@ const GECIS = 0.15;                               // kaşığın kahveye dalıp 
 const BEKLEME = 10;                               // şeker bir oyuncunun yarısında bu kadar saniye kalırsa rakibin yarısına geçer
 const UYARI = 3;                                  // son bu kadar saniyede şekerin çevresinde geri sayım halkası ve "tık"
 const AKTARIM_SURE = 0.6;                         // şekerin rakibe geçme gösterisi (sn)
+const DURGUN = 0.03;                              // şeker bu hızın altında "durmuş" sayılır: en yüksek hızın %3'ü (375 genişlikte ≈ 44 px/sn)
 // Savrulma: kaşık, parmağın yana hızına göre geride kalır (yay gibi), durunca öne fırlar
 const SALINIM = { yay: 260, sonum: 14, kazanc: 0.0009, en: 0.75 };
 const TABAN = [0, Math.PI];                       // kaşığın dinlenme yönü: alttaki yukarı, üstteki aşağı bakar
@@ -503,6 +505,10 @@ export default class SekerHokeyi {
     const taraf = s.y > this.mid ? 0 : s.y < this.mid ? 1 : -1;
     if (taraf !== b.taraf) { b.taraf = taraf; b.t = 0; b.uyari = 0; return; }
     if (taraf < 0) return;
+    // Şeker kendi yarında dururken kaşığını fincana sokup şekerini eritmeye gidersen şeker hemen rakibe geçer.
+    // İkisi birden eritiyorsa şeker gidip gelmesin: o zaman yalnızca 10 sn kuralı işler.
+    const eritiyor = j => this.kasik[j].karistir && this.dolu[j] > 0;
+    if (eritiyor(taraf) && !eritiyor(1 - taraf) && Math.hypot(s.vx, s.vy) < this.vMax * DURGUN) { this._aktar(taraf); return; }
     b.t += dt;
     const kalan = BEKLEME - b.t;
     if (kalan <= 0) { this._aktar(taraf); return; }
@@ -510,7 +516,7 @@ export default class SekerHokeyi {
     if (n <= UYARI && n !== b.uyari) { b.uyari = n; this._sesCal("uyari"); }
   }
 
-  // Süre doldu: şeker, gol sonrasındaki gibi rakibin yarısında durgun başlar
+  // Süre doldu ya da oyuncu şekeri bekletip eritmeye gitti: şeker, gol sonrasındaki gibi rakibin yarısında durgun başlar
   _aktar(taraf) {
     const s = this.seker, rakip = 1 - taraf;
     this.aktarim = { t: 0, x: s.x, y: s.y, a: s.a };
