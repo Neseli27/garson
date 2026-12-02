@@ -240,7 +240,7 @@ const KahveDugmesi = ({ metin = "Beklerken kahveyle oynayın", style }) => {
 };
 
 /* ══════════════════════════════════════════════════════════
-   v5.9 — ŞEKER HOKEYİ (aynı masadaki iki kişi, tek telefon)
+   v5.9 — ŞEKER HOKEYİ (aynı masadaki iki kişi, tek telefon). 2 Aralık: yine tabakla oynanır, kaşık fincanda sabit
    Motor src/seker-hokeyi.js (tuval, fizik, ses); yalnızca düğmeye basılınca yüklenir.
    Telefon masada yatar: alt yarı mavi oyuncunun, üst yarı kırmızı oyuncunun. Üst yarının yazıları 180° döner.
    Pencere #root içine açılır: sipariş bildirimleri (Sonner) oyunun üstünde görünsün.
@@ -262,7 +262,7 @@ const HokeyYari = ({ ben, d, onDevam, onRovans }) => {
           <div className="sg-hokey-ad">Şeker Hokeyi</div>
           {d.metinH - d.metinUst >= 118 && <div className="sg-hokey-kural">Şekeri karşı fincana sokun; kendi fincanınızdakini karıştırıp eritin.</div>}
           <div className={"sg-hokey-durum" + (d.hazir[ben] ? " tamam" : "")}>
-            {d.hazir[ben] ? "✓ Hazırsınız, rakip bekleniyor" : "Başlamak için kaşığa dokunun"}
+            {d.hazir[ben] ? "✓ Hazırsınız, rakip bekleniyor" : "Başlamak için tabağa dokunun"}
           </div>
         </div>
       )}
@@ -318,7 +318,7 @@ const HokeyIcerik = ({ ses }) => {
     <>
       <Dialog.Title className="sg-hokey-gizli">Şeker Hokeyi</Dialog.Title>
       <Dialog.Description className="sg-hokey-gizli">
-        İki kişilik oyun. Telefonu masaya koyun; herkes kendi yarısında kaşığını sapının ucundan sürükler ve şekeri karşıdaki fincana sokmaya çalışır. Fincanınıza düşen şekeri, fincana dokunup kaşığı sağa sola sürükleyerek eritirsiniz. Şeker 10 saniye bir oyuncunun yarısından çıkmazsa rakibin yarısına geçer; şeker sizin yarınızda dururken fincanınızdaki şekeri eritmeye başlarsanız hemen geçer. Fincanında 5 şeker biriken kaybeder.
+        İki kişilik oyun. Telefonu masaya koyun; herkes kendi yarısında fincan tabağını sürükler ve şekeri karşıdaki fincana sokmaya çalışır. Kaşık fincanın içinde durur, şekere engel olmaz. Fincanınıza düşen şekeri, fincanınıza dokunup parmağınızı sağa sola sürükleyerek kaşıkla eritirsiniz. Her oyuncunun yarısında tek parmak sayılır: karıştırırken tabağınız olduğu yerde bekler. Şeker 10 saniye bir oyuncunun yarısından çıkmazsa rakibin yarısına geçer; şeker sizin yarınızda dururken fincanınızdaki şekeri eritmeye başlarsanız hemen geçer. Fincanında 5 şeker biriken kaybeder.
       </Dialog.Description>
       <div className="sg-hokey-alan">
         <div ref={sahne} className="sg-hokey-sahne" />

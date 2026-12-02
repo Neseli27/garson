@@ -11,7 +11,7 @@
 // - Sessiz güncelleme: skipWaiting() + clients.claim() — kullanıcıya soru sormadan yeni SW devralır
 //   Bir sonraki sayfa açılışında yeni versiyon aktif olur (mevcut tab'de mid-session güncelleme olmaz, doğru davranış)
 
-const CACHE_VERSION = 'v22-2026-11-29';
+const CACHE_VERSION = 'v23-2026-12-02';
 const CACHE_STATIC  = `sg-static-${CACHE_VERSION}`;
 const CACHE_RUNTIME = `sg-runtime-${CACHE_VERSION}`;
 
